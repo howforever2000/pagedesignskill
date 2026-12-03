@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>珍珠玻璃 · 组件与材质展廊</title>
+
+<!-- 真实的七层样式，顺序与 main.ts 一致（不复制、不改写） -->
+<link rel="stylesheet" href="./assets/styles/tokens.css">
+<link rel="stylesheet" href="./assets/styles/base.css">
+<link rel="stylesheet" href="./assets/styles/materials.css">
+<link rel="stylesheet" href="./assets/styles/components.css">
+<link rel="stylesheet" href="./assets/styles/instruments.css">
+<link rel="stylesheet" href="./assets/styles/layout.css">
+<link rel="stylesheet" href="./assets/styles/pages.css">
+<!-- 第五配方：液态玻璃（增量包） -->
+<link rel="stylesheet" href="./assets/glass/liquid-glass.css">
+
+<style>
+  /* ============================================================
+     以下全部是「展廊专用」样式，不属于设计系统。
+     真实项目里不要复制这一段 —— 它只用来：
+     1) 铺一块能看出材质差异的背景；2) 给示例加说明文字；
+     3) 把 fixed 的浮层缩进框里展示。
+     ============================================================ */
+
+  /* 条纹背景：检验玻璃/折射的尺子（10px 高频竖条） */
+  .demo-scene {
+    position: relative;
+    border-radius: var(--r-md);
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(90deg, #2b6fb5 0 10px, #3f86c9 10px 20px, #69a6d8 20px 28px, #b9d7ee 28px 40px);
+  }
+  .demo-scene::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(45% 40% at 78% 18%, #f4c7b4 0 30%, transparent 70%),
+      radial-gradient(38% 34% at 12% 78%, #a9e08a 0 26%, transparent 68%),
+      linear-gradient(115deg, rgba(255,255,255,.34), transparent 46%);
+  }
+  .demo-scene > * { position: relative; z-index: 1; }
+
+  /* 图片式背景：验证「照片上要不要换 tint 档」 */
+  .demo-media {
+    background:
+      radial-gradient(60% 70% at 20% 20%, #cfe6f7, transparent 60%),
+      radial-gradient(50% 60% at 80% 70%, #f3cdb9, transparent 62%),
+      linear-gradient(140deg, #2c4a6b, #6f8fa8 45%, #c8a48f);
+  }
+
+  .demo-grid { display: grid; gap: 14px; }
+  .demo-grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .demo-grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .demo-grid.cols-4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+
+  .demo-cap { margin: 0 0 8px; font-size: 11.5px; color: var(--ink-soft); }
+  .demo-cap b { color: var(--ink); font-weight: 650; }
+  .demo-cap code { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
+  .demo-note { margin: 10px 0 0; font-size: 12px; line-height: 1.65; color: var(--ink-muted); }
+
+  /* 展廊分节：每一节是一个 band，节标题用真实 .section-label */
+  .sect { margin-bottom: 22px; }
+  .sect > .band-label { margin: 0 0 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .sect > .band-label .demo-cap { margin: 0; }
+
+  /* 材质卡：给每块玻璃一个不抢戏的底 */
+  .demo-mat {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 148px; padding: 14px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line-strong);
+    background:
+      repeating-linear-gradient(90deg, #dce7ef 0 10px, #e8f0f5 10px 20px, #d3e2ec 20px 28px, #eef4f8 28px 40px);
+  }
+  .demo-mat h4 { margin: 0; font-size: 13px; font-weight: 700; }
+  .demo-mat p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-muted); }
+  .demo-mat code { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft); }
+  /* 说明文字压在条纹上：给一层浅底，不让它变成噪点 */
+  .demo-mat > .demo-cap { background: rgba(255,255,255,.72); border-radius: var(--r-xs); padding: 2px 6px; width: max-content; }
+  .demo-mat > p { background: rgba(255,255,255,.62); border-radius: var(--r-xs); padding: 3px 6px; }
+  :root[data-theme="dark"] .demo-mat { background: repeating-linear-gradient(90deg, #202629 0 10px, #262d31 10px 20px, #1b2124 20px 28px, #232a2e 28px 40px); }
+  :root[data-theme="dark"] .demo-mat > .demo-cap,
+  :root[data-theme="dark"] .demo-mat > p { background: rgba(16,20,22,.66); }
+
+  /* 令牌色板 */
+  .demo-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .demo-swatch { display: flex; flex-direction: column; gap: 6px; }
+  .demo-swatch i { display: block; height: 44px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px rgba(46,58,62,.1); }
+  .demo-swatch span { font-size: 11px; color: var(--ink-soft); }
+  .demo-swatch b { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); font-weight: 500; }
+
+  .demo-radii { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .demo-radii div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .demo-radii i { width: 62px; height: 62px; background: linear-gradient(140deg, #f1f5f5, #dde5e5); box-shadow: var(--edge), var(--e1); }
+  .demo-radii span { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+
+  .demo-elev { display: flex; gap: 18px; flex-wrap: wrap; }
+  .demo-elev div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .demo-elev i { width: 96px; height: 62px; border-radius: var(--r-md); background: linear-gradient(140deg, #f4f7f6, #e4ebea); }
+  .demo-elev span { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+
+  /* 把手 position: fixed 的浮层收进展廊框里 */
+  .demo-viewport { position: relative; overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--line-strong); background: var(--canvas); box-shadow: var(--e1); }
+  /* 主卡右下的图表垂直拉满，别在下面留一大块空 */
+  .bento .hero-chart { align-self: stretch; }
+  .bento .hero-chart > svg { height: 100%; }
+  .demo-viewport.is-dark { background: radial-gradient(60% 60% at 30% 20%, #1d3350, #0d1216 70%); }
+  .demo-viewport .overlay { position: absolute; inset: 0; padding: 16px; }
+  .demo-viewport .drawer-overlay { position: absolute; inset: 0; padding: 8px; }
+  .demo-viewport .menu-pop { position: absolute; }
+  .showcase-static .toast-host { position: relative; left: auto; bottom: auto; translate: none; width: 100%; height: 132px; margin-top: 4px; }
+  .showcase-static .float-bar { position: relative; left: auto; bottom: auto; translate: none; display: inline-flex; }
+
+  /* 静态下拉：真实组件是 fixed + Teleport，这里就地摊开 */
+  .showcase-static .select-menu { position: static; width: 100%; max-width: 100%; }
+
+  /* 图谱舞台：Canvas 不在展廊里跑，用 CSS 补出珍珠球与表盘的"网架"，仅用于看构图 */
+  .demo-rg .rg-node .rg-body { pointer-events: auto; }
+  /* 真实组件的节点由帧循环从 opacity:0 演进来；静态展廊直接显示 */
+  .demo-rg .rg-node { opacity: 1; }
+  .demo-pearl {
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 34% 28%, rgba(255,255,255,.96), rgba(255,255,255,.5) 26%, transparent 62%),
+      radial-gradient(circle at 68% 76%, rgba(130,221,45,.38), transparent 58%),
+      radial-gradient(circle at 50% 50%, #eef6ea, #cfdcd6 78%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), 0 18px 40px rgba(46,58,62,.18);
+  }
+  .demo-dial {
+    border-radius: 50%;
+    background:
+      conic-gradient(from 0deg, rgba(35,109,233,.5) 0 62%, rgba(46,58,62,.06) 62% 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), var(--e2);
+    display: grid; place-items: center;
+  }
+  .demo-dial > i {
+    width: 74%; height: 74%; border-radius: 50%;
+    background: var(--pill-bg); box-shadow: var(--pill-inset), var(--edge), var(--e1);
+    display: grid; place-items: center;
+    font-family: var(--font-mono); font-size: 20px; font-weight: 600; letter-spacing: -.03em;
+  }
+  .demo-rg .rg-corner { position: absolute; right: 16px; top: 16px; z-index: 6; }
+
+  /* 条纹尺子内部固定为浅色玻璃 → 里面永远是深色字（深色主题下也不跟着变白） */
+  .demo-scene .m-liquid { color: #101418; }
+  .demo-scene .m-liquid .nav-item { color: #33474f; }
+  .demo-scene .m-liquid .nav-item.demo-on { color: #101418; }
+  .demo-scene .m-liquid p { color: #33474f; }
+
+  /* 展廊导航（侧栏）用真实 .nav-item，只补一个计数徽标 */
+  .demo-nav-count { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+  /* 展廊里复刻的导航项会带上 .is-active：仅用于展示选中样式，不能污染真实导航的滚动同步 */
+  .nav-item.demo-on { color: var(--ink); font-weight: 650; }
+  .nav-item.demo-on .nav-ico { color: var(--blue); }
+
+  /* 帧率/交互演示用 */
+  .demo-press { transition: scale .14s ease; }
+  .demo-press:active { scale: .955; }
+  .demo-count { font-family: var(--font-mono); font-size: 34px; font-weight: 700; letter-spacing: -.04em; }
+  .demo-type { min-height: 44px; font-size: 12.5px; line-height: 1.7; color: var(--ink-muted); }
+  .demo-cursor { display: inline-block; width: 6px; height: 14px; translate: 0 2px; background: var(--blue); animation: demo-blink 1s steps(1) infinite; }
+  @keyframes demo-blink { 50% { opacity: 0; } }
+
+  :root[data-theme="dark"] .demo-radii i,
+  :root[data-theme="dark"] .demo-elev i { background: linear-gradient(140deg, #23282a, #1b1f21); }
+
+  .demo-kbd-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-muted); }
+</style>
+</head>
+
+<body>
+<div class="stage">
+  <div class="app-frame is-entrance-ready" id="frame">
+
+    <!-- ================= 导航轨 ================= -->
+    <aside class="rail m-rail" aria-label="展廊导航">
+      <div class="rail-brand">
+        <span class="brand-mark" aria-hidden="true"><span class="brand-dot"></span></span>
+        <div class="brand-text">
+          <div class="brand-name">珍珠玻璃</div>
+          <div class="brand-sub">Component Gallery</div>
+        </div>
+      </div>
+
+      <nav class="rail-nav" id="railNav">
+        <span class="nav-thumb m-pill" id="navThumb" aria-hidden="true"></span>
+        <div class="nav-group">
+          <div class="nav-group-title">基础</div>
+          <div class="nav-list">
+            <button class="nav-item is-active" data-target="tokens"><span class="nav-ico">◈</span><span class="nav-label">令牌与主题</span><span class="demo-nav-count">01</span></button>
+            <button class="nav-item" data-target="materials"><span class="nav-ico">▤</span><span class="nav-label">材质与液态</span><span class="demo-nav-count">02</span></button>
+            <button class="nav-item" data-target="instruments"><span class="nav-ico">◷</span><span class="nav-label">仪器化读数</span><span class="demo-nav-count">03</span></button>
+          </div>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">组件</div>
+          <div class="nav-list">
+            <button class="nav-item" data-target="controls"><span class="nav-ico">⌸</span><span class="nav-label">基础控件</span><span class="demo-nav-count">04</span></button>
+            <button class="nav-item" data-target="table"><span class="nav-ico">☰</span><span class="nav-label">表格与分页</span><span class="demo-nav-count">05</span></button>
+            <button class="nav-item" data-target="charts"><span class="nav-ico">◔</span><span class="nav-label">图表族</span><span class="demo-nav-count">06</span></button>
+            <button class="nav-item" data-target="overlays"><span class="nav-ico">▣</span><span class="nav-label">浮层与反馈</span><span class="demo-nav-count">07</span></button>
+          </div>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">版式</div>
+          <div class="nav-list">
+            <button class="nav-item" data-target="layouts"><span class="nav-ico">▥</span><span class="nav-label">十种版式</span><span class="demo-nav-count">08</span></button>
+            <button class="nav-item" data-target="motion"><span class="nav-ico">∿</span><span class="nav-label">动效语态</span><span class="demo-nav-count">09</span></button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="rail-foot">
+        <span class="nav-label faint" style="font-size:11px;padding:0 10px">v1.0 · 静态展廊</span>
+      </div>
+    </aside>
+
+    <!-- ================= 工作区 ================= -->
+    <div class="workspace">
+      <header class="topbar">
+        <button class="icon-btn" id="railToggle" aria-label="切换导航" title="切换导航">☰</button>
+        <div class="crumbs" aria-label="当前位置">
+          <span>组件库</span><span class="crumb-sep">›</span>
+          <span class="crumb-current" id="crumb">令牌与主题</span>
+        </div>
+        <div class="spacer"></div>
+        <button class="cmd-trigger m-pill" aria-label="搜索菜单">
+          <span>⌕</span><span class="cmd-text">搜索菜单</span><span class="kbd">⌘K</span>
+        </button>
+        <button class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
+        <button class="icon-btn" id="densityBtn" aria-label="切换密度" title="切换密度">▦</button>
+        <button class="user-chip" aria-haspopup="menu">
+          <span class="avatar" style="width:32px;height:32px;background:linear-gradient(140deg,#2f6f4e,#82dd2d);font-size:12px">示</span>
+          <span class="user-meta" style="display:block">
+            <span class="user-name" style="display:block">示例用户</span>
+            <span class="user-role" style="display:block">系统管理员</span>
+          </span>
+          <span style="color:var(--ink-soft)">⌄</span>
+        </button>
+      </header>
+
+      <main class="content" id="content">
+        <div class="page is-entrance-ready">
+
+          <header class="page-head">
+            <div class="page-head-main">
+              <h1 class="page-title">组件与材质展廊</h1>
+              <p class="page-desc">
+                一个 HTML 摊开整套系统：令牌、四种静态玻璃 + 液态玻璃、仪器化读数、控件、表格、图表、十种版式、浮层与动效。
+                样式全部来自 <code class="mono">assets/styles/*.css</code> 原文，这里只加展廊专用的背景与说明。
+              </p>
+            </div>
+            <div class="page-head-side">
+              <dl class="spec-plate" aria-label="展廊规格">
+                <div class="spec-title">Gallery</div>
+                <div class="spec-row"><dt>面板</dt><dd>9 节</dd></div>
+                <div class="spec-row"><dt>配方</dt><dd>4 + 1</dd></div>
+                <div class="spec-row"><dt>版式</dt><dd>10</dd></div>
+                <div class="spec-row"><dt>主题</dt><dd class="is-lime">可切换</dd></div>
+              </dl>
+              <div class="page-actions">
+                <button class="btn btn-secondary m-pill" id="toggleDensity">切换密度</button>
+                <button class="btn btn-primary" id="toggleTheme">切换深浅色</button>
+              </div>
+            </div>
+          </header>
+
+          <!-- ============================================================
+               01 令牌与主题
+               ============================================================ -->
+          <section class="band" id="tokens">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">01 · 令牌与主题</h2></div>
+                <p class="demo-cap">颜色、圆角、阴影、字色、密度全部来自 <code>tokens.css</code>；深色是同语义换材质。</p>
+              </div>
+              <div class="band-tools">
+                <div class="segmented m-groove" id="densitySeg">
+                  <span class="seg-thumb m-pill" style="width:33.33%"></span>
+                  <button data-density="compact">紧凑</button>
+                  <button class="is-active" data-density="regular">标准</button>
+                  <button data-density="comfy">宽松</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="demo-cap"><b>字色五档 + 语义色 + 分类色</b>（分类色只区分类别，不表状态）</p>
+            <div class="demo-swatches">
+              <div class="demo-swatch"><i style="background:var(--ink)"></i><span>正文</span><b>--ink</b></div>
+              <div class="demo-swatch"><i style="background:var(--ink-muted)"></i><span>次级正文</span><b>--ink-muted</b></div>
+              <div class="demo-swatch"><i style="background:var(--ink-soft)"></i><span>标签</span><b>--ink-soft</b></div>
+              <div class="demo-swatch"><i style="background:var(--ink-faint)"></i><span>元信息</span><b>--ink-faint</b></div>
+              <div class="demo-swatch"><i style="background:var(--blue)"></i><span>选择 / 主操作</span><b>--blue</b></div>
+              <div class="demo-swatch"><i style="background:var(--lime)"></i><span>能力（光）</span><b>--lime</b></div>
+              <div class="demo-swatch"><i style="background:var(--leaf-text)"></i><span>正常文字</span><b>--leaf-text</b></div>
+              <div class="demo-swatch"><i style="background:var(--red)"></i><span>危险</span><b>--red</b></div>
+              <div class="demo-swatch"><i style="background:var(--cat-1-bg);box-shadow:inset 0 0 0 1px var(--cat-1-ink)"></i><span>沙</span><b>--cat-1</b></div>
+              <div class="demo-swatch"><i style="background:var(--cat-2-bg);box-shadow:inset 0 0 0 1px var(--cat-2-ink)"></i><span>天</span><b>--cat-2</b></div>
+              <div class="demo-swatch"><i style="background:var(--cat-3-bg);box-shadow:inset 0 0 0 1px var(--cat-3-ink)"></i><span>丁香</span><b>--cat-3</b></div>
+              <div class="demo-swatch"><i style="background:var(--cat-4-bg);box-shadow:inset 0 0 0 1px var(--cat-4-ink)"></i><span>玫瑰</span><b>--cat-4</b></div>
+              <div class="demo-swatch"><i style="background:var(--cat-5-bg);box-shadow:inset 0 0 0 1px var(--cat-5-ink)"></i><span>薄荷</span><b>--cat-5</b></div>
+              <div class="demo-swatch"><i style="background:var(--plate-bg)"></i><span>深色铭牌</span><b>--plate-bg</b></div>
+              <div class="demo-swatch"><i style="background:var(--stage)"></i><span>舞台</span><b>--stage</b></div>
+              <div class="demo-swatch"><i style="background:var(--frame)"></i><span>外框</span><b>--frame</b></div>
+            </div>
+
+            <div class="demo-grid cols-2" style="margin-top:20px">
+              <div>
+                <p class="demo-cap"><b>圆角五档</b>（胶囊 999 是唯一例外）</p>
+                <div class="demo-radii">
+                  <div><i style="border-radius:var(--r-xs)"></i><span>xs 8</span></div>
+                  <div><i style="border-radius:var(--r-sm)"></i><span>sm 12</span></div>
+                  <div><i style="border-radius:var(--r-md)"></i><span>md 16</span></div>
+                  <div><i style="border-radius:var(--r-lg)"></i><span>lg 20</span></div>
+                  <div><i style="border-radius:var(--r-xl)"></i><span>xl 24</span></div>
+                  <div><i style="border-radius:999px"></i><span>pill</span></div>
+                </div>
+              </div>
+              <div>
+                <p class="demo-cap"><b>材质高度三档</b>（接触阴影 + 环境阴影 + 顶部内高光）</p>
+                <div class="demo-elev">
+                  <div><i style="box-shadow:var(--edge),var(--e1)"></i><span>--e1 阅读面</span></div>
+                  <div><i style="box-shadow:var(--edge),var(--e2)"></i><span>--e2 高亮块</span></div>
+                  <div><i style="box-shadow:var(--edge),var(--e3)"></i><span>--e3 浮层</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2" style="margin-top:20px">
+              <div>
+                <p class="demo-cap"><b>显示级读数三档</b>（等宽数字 + 上标单位）</p>
+                <div style="display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap">
+                  <div class="metric metric-xl"><span class="metric-label">主卡</span><span class="metric-figure tnum">12,486<sup class="metric-unit">次</sup></span></div>
+                  <div class="metric metric-l"><span class="metric-label">侧块</span><span class="metric-figure tnum">1,284<sup class="metric-unit">人</sup></span></div>
+                  <div class="metric metric-m"><span class="metric-label">概览</span><span class="metric-figure tnum">96.4<sup class="metric-unit">%</sup></span></div>
+                  <div class="metric metric-s"><span class="metric-label">小号</span><span class="metric-figure tnum">28<sup class="metric-unit">项</sup></span></div>
+                </div>
+              </div>
+              <div>
+                <p class="demo-cap"><b>字体与等宽</b>（等宽只给数字、编码、权限标识、时间）</p>
+                <div class="stack" style="gap:6px">
+                  <div style="font-size:28px;font-weight:740;letter-spacing:-.03em">页面标题 28/740</div>
+                  <div style="font-size:15px;font-weight:650">区块标题 15/650</div>
+                  <div style="font-size:13px">正文 13px / 行高 1.5 —— 后台高密度信息基准</div>
+                  <div class="mono" style="color:var(--ink-soft)">system:user:edit · 2026-12-03 14:22:09</div>
+                  <div><span class="code-chip">FEAT-108</span> <span class="code-chip">v0.4.5</span> <span class="kbd">⌘K</span></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               02 材质与液态玻璃
+               ============================================================ -->
+          <section class="band" id="materials">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">02 · 材质：四配方 + 液态</h2></div>
+                <p class="demo-cap">差别只靠「背景不透明度 + 模糊 + 饱和度 + 白边」拉开，<b>不换颜色</b>。</p>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-3">
+              <div class="demo-mat">
+                <div class="demo-cap"><b>导航轨</b> <code>.m-rail</code></div>
+                <div class="m-rail" style="flex:1;border-radius:var(--r-md);border:1px solid var(--line-strong);padding:12px">
+                  <div class="nav-item demo-on" style="height:34px"><span class="nav-ico">◈</span><span class="nav-label">近实色、只留一点通透</span></div>
+                </div>
+                <p>22px 模糊，无描边无阴影。它是"方向"，不是"选择"。</p>
+              </div>
+
+              <div class="demo-mat">
+                <div class="demo-cap"><b>高亮玻璃块</b> <code>.m-pill</code></div>
+                <div class="m-pill" style="flex:1;border-radius:var(--r-md);padding:12px 14px;display:flex;align-items:center;gap:10px">
+                  <span class="brand-dot" style="width:9px;height:9px;border-radius:999px;background:var(--lime);box-shadow:0 0 0 4px var(--lime-soft)"></span>
+                  <span style="font-size:13px;font-weight:650">被举起的选择</span>
+                </div>
+                <p>白边最亮 + e2 + 底部内阴影。一屏 ≤ 3 个。</p>
+              </div>
+
+              <div class="demo-mat">
+                <div class="demo-cap"><b>浮层</b> <code>.m-float</code></div>
+                <div class="m-float" style="flex:1;border-radius:var(--r-md);padding:10px">
+                  <div class="menu-pop" style="position:static;min-width:0;box-shadow:none;border:0;background:none;padding:0">
+                    <div class="menu-item" style="height:30px">编辑</div>
+                    <div class="menu-item" style="height:30px">复制</div>
+                    <div class="menu-item is-danger" style="height:30px">删除</div>
+                  </div>
+                </div>
+                <p>28px 模糊 + e3 + 内外双描边。压住底下一片内容。</p>
+              </div>
+
+              <div class="demo-mat">
+                <div class="demo-cap"><b>阅读面</b> <code>.m-surface</code></div>
+                <div class="m-surface" style="flex:1;border-radius:var(--r-md);padding:12px 14px">
+                  <div style="font-size:12.5px;line-height:1.6;color:var(--ink-muted)">表格、卡片、弹窗落在这里：<b style="color:var(--ink)">无 backdrop-filter</b>，浅色渐变 + e1，保证长时间可读。</div>
+                </div>
+                <p>玻璃不降低可读性——正文永远不在玻璃上。</p>
+              </div>
+
+              <div class="demo-mat">
+                <div class="demo-cap"><b>槽</b> <code>.m-groove</code></div>
+                <div class="m-groove" style="flex:1;border-radius:var(--r-md);padding:6px;display:flex;gap:4px;align-items:center">
+                  <span class="m-pill" style="height:30px;flex:1;border-radius:var(--r-xs);display:grid;place-items:center;font-size:12px;font-weight:620">当前</span>
+                  <span style="height:30px;flex:1;display:grid;place-items:center;font-size:12px;color:var(--ink-soft)">其他</span>
+                </div>
+                <p>被滑块滑过的底：内高光 + 灰底，读作"凹下去"。</p>
+              </div>
+
+              <div class="demo-mat">
+                <div class="demo-cap"><b>容器光斑</b> <code>.m-glow</code></div>
+                <div class="m-glow m-surface" id="glowDemo" style="flex:1;border-radius:var(--r-md);padding:12px 14px">
+                  <span class="glow-layer"></span>
+                  <div style="font-size:12.5px;color:var(--ink-muted);position:relative">把指针移进来：光斑跟随 <code>--px/--py</code>，只补 opacity，不改变可点区域。</div>
+                </div>
+                <p>材质语义，不是"这里能点"。</p>
+              </div>
+            </div>
+
+            <!-- 液态玻璃：三档对照 -->
+            <div class="band-label" style="margin-top:24px">
+              <div class="section-mark"><h2 class="section-mark-title">液态玻璃（第五配方）</h2></div>
+              <p class="demo-cap">背景是 10px 竖条纹 —— 检验真折射的尺子：<b>条纹弯折 = 折射生效</b>；笔直穿过 = 退回静态玻璃。</p>
+            </div>
+
+            <div class="demo-grid cols-3">
+              <div>
+                <p class="demo-cap"><b>A 静态磨砂</b> <code>blur(3px)</code> 无位移 —— 条纹笔直</p>
+                <div class="demo-scene" style="padding:14px">
+                  <div class="m-liquid" style="--lg-edge:0px;--lg-tint:rgba(255,255,255,.42)">
+                    <span class="m-liquid__refract" aria-hidden="true"></span>
+                    <span class="m-liquid__content"><div style="padding:14px 16px"><b style="font-size:13px">只有模糊</b><p style="margin:4px 0 0;font-size:12px;color:var(--ink-muted)">四配方家族：靠不透明度 + 模糊 + 白边分层。便宜、稳。</p></div></span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>B 液态（基础）</b> 折射 + 边缘环 + 定向边光</p>
+                <div class="demo-scene" style="padding:14px">
+                  <div class="m-liquid m-liquid--media is-refract" style="--lg-tint:rgba(255,255,255,.3)">
+                    <span class="m-liquid__refract" aria-hidden="true"></span>
+                    <span class="m-liquid__edge" aria-hidden="true"></span>
+                    <span class="m-liquid__sheen" aria-hidden="true"></span>
+                    <span class="m-liquid__content"><div style="padding:14px 16px"><b style="font-size:13px">液态玻璃</b><p style="margin:4px 0 0;font-size:12px">低模糊保留细节，位移负责“透镜”，边光负责“厚度”。文字在前景层，永不变形。</p></div></span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>C 小件 + 色散</b> <code>--lg-aberration: .65</code></p>
+                <div class="demo-scene" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+                  <div class="m-liquid m-liquid--media is-refract is-aberrant" style="--lg-aberration:.65;--lg-radius:var(--r-md);padding:5px;display:flex;gap:4px;--lg-tint:rgba(255,255,255,.2)">
+                    <span class="m-liquid__refract" aria-hidden="true"></span>
+                    <span class="m-liquid__edge" aria-hidden="true"></span>
+                    <span class="m-liquid__content" style="display:flex;gap:4px">
+                      <span class="nav-item demo-on" style="height:30px;padding:0 12px;border-radius:var(--r-xs);width:auto">工作台</span>
+                      <span class="nav-item" style="height:30px;padding:0 12px;border-radius:var(--r-xs);width:auto">用户</span>
+                      <span class="nav-item" style="height:30px;padding:0 12px;border-radius:var(--r-xs);width:auto">日志</span>
+                    </span>
+                  </div>
+                  <button class="m-liquid m-liquid--media is-refract is-interactive" style="--lg-radius:999px;width:max-content">
+                    <span class="m-liquid__refract" aria-hidden="true"></span>
+                    <span class="m-liquid__edge" aria-hidden="true"></span>
+                    <span class="m-liquid__sheen" aria-hidden="true"></span>
+                    <span class="m-liquid__content" style="display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;font-size:13px;font-weight:620">
+                      <span class="brand-dot" style="width:8px;height:8px;border-radius:999px;background:var(--lime);box-shadow:0 0 0 4px var(--lime-soft)"></span>主操作
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p class="demo-note">
+              边界：一屏 <code>.m-liquid</code> ≤ 3、单块面积 ≤ 视口 25%；表格/正文/长列表继续 <code>.m-surface</code>；
+              彩色底用 <code>.m-liquid--media</code>（tint .16，高饱和提到 .24+）。参数与降级见 <code>references/13-liquid-glass.md</code>。
+            </p>
+          </section>
+
+          <!-- ============================================================
+               03 仪器化读数
+               ============================================================ -->
+          <section class="band" id="instruments">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">03 · 仪器化读数</h2></div>
+                <p class="demo-cap">每一件都回答一件事：<b>值是多少 / 在哪个区间 / 变了多少 / 还没提交什么</b>。答不出来就不是装饰。</p>
+              </div>
+            </div>
+
+            <div class="readout-strip m-surface" style="border-radius:var(--r-lg);padding:14px 0;border:1px solid var(--line-strong)">
+              <div class="metric metric-m"><span class="metric-label">今日操作</span><span class="metric-figure tnum">12,486<sup class="metric-unit">次</sup></span></div>
+              <div class="metric metric-m"><span class="metric-label">在线账号</span><span class="metric-figure tnum">1,284<sup class="metric-unit">人</sup></span></div>
+              <div class="metric metric-m is-alert"><span class="metric-label">异常</span><span class="metric-figure tnum">3<sup class="metric-unit">条</sup></span></div>
+              <div class="metric metric-m"><span class="metric-label">成功率</span><span class="metric-figure tnum">99.2<sup class="metric-unit">%</sup></span></div>
+            </div>
+
+            <div class="demo-grid cols-3" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>环比胶囊</b>（上期为 0 传 <code>fresh</code>，不显示 +100%）</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <span class="delta-pill is-up"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M4 1.2 7 6H1z" fill="currentColor"/></svg><span class="tnum">+12.4%</span></span>
+                  <span class="delta-pill is-down"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M4 6.8 1 2h6z" fill="currentColor"/></svg><span class="tnum">−3.1%</span></span>
+                  <span class="delta-pill is-new"><svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="2.2" fill="currentColor"/></svg>新增</span>
+                  <span class="delta-pill"><svg width="8" height="8" viewBox="0 0 8 8"><rect x="1" y="3.3" width="6" height="1.4" rx=".7" fill="currentColor"/></svg><span class="tnum">±0%</span></span>
+                </div>
+                <p class="demo-note">箭头跟数值，颜色跟数值；业务好坏由旁边文字承担。</p>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>刻度尺</b>（区间 + 当前位置，不是花纹）</p>
+                <div class="ruler" style="--ruler-major:4;--ruler-minor:4">
+                  <div class="ruler-ticks"></div>
+                  <div class="ruler-labels"><span style="left:0">00:00</span><span style="left:33.3%">08:00</span><span style="left:66.6%">16:00</span><span style="left:100%">24:00</span></div>
+                  <span class="ruler-marker" style="left:42%"><span class="ruler-marker-label tnum">10:05</span></span>
+                </div>
+                <p class="demo-note">两层 <code>repeating-linear-gradient</code> 画刻度，marker 是一根青柠亮线。</p>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>斜线填充</b>（只表示区间 / 当前柱 / 慢操作 / 失败占比）</p>
+                <div style="display:flex;gap:10px;align-items:flex-end">
+                  <div style="width:64px;height:56px;border-radius:10px 10px 4px 4px;background:var(--hatch),linear-gradient(180deg,var(--lime),#a6e86a);box-shadow:0 6px 18px rgba(130,221,45,.32)"></div>
+                  <div style="width:64px;height:40px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,rgba(46,58,62,.2),rgba(46,58,62,.12))"></div>
+                  <div style="width:64px;height:70px;border-radius:10px 10px 4px 4px;background:var(--hatch),rgba(46,58,62,.12);box-shadow:inset 0 0 0 1.5px var(--red-text)"></div>
+                </div>
+                <p class="demo-note">当前柱（青柠 + 斜线）、普通柱、慢且失败（斜线 + 红描边）。</p>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>规格铭牌</b> <code>.spec-plate</code>（浅深两态都是深色面）</p>
+                <dl class="spec-plate" style="min-width:0">
+                  <div class="spec-title">Runtime</div>
+                  <div class="spec-row"><dt>构建</dt><dd>v0.4.5</dd></div>
+                  <div class="spec-row"><dt>节点</dt><dd>3 / 3</dd></div>
+                  <div class="spec-row"><dt>队列</dt><dd class="is-lime">空闲</dd></div>
+                  <div class="spec-row"><dt>异常</dt><dd class="is-red">3</dd></div>
+                </dl>
+                <p class="demo-note">3–5 行键值，等宽；与 <code>Metric</code> 不重复展示同一个数。</p>
+              </div>
+              <div>
+                <p class="demo-cap"><b>悬停名片</b> <code>.hovercard</code>（只读预览，悬停 300ms 或聚焦出现）</p>
+                <div class="hovercard m-float" style="position:static;max-width:320px">
+                  <div class="hc-head">
+                    <span class="avatar" style="width:38px;height:38px;background:linear-gradient(140deg,#2f6f4e,#82dd2d);font-size:13px">陈</span>
+                    <div>
+                      <div class="hc-name">陈思远</div>
+                      <div class="hc-sub">研发中心 · 平台组</div>
+                    </div>
+                  </div>
+                  <dl class="hc-rows">
+                    <dt>账号</dt><dd class="mono">chensy</dd>
+                    <dt>角色</dt><dd>系统管理员 · 审计员</dd>
+                    <dt>最近登录</dt><dd class="tnum">2026-12-03 09:41</dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               04 基础控件
+               ============================================================ -->
+          <section class="band" id="controls">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">04 · 基础控件</h2></div>
+                <p class="demo-cap">交互控件的 <code>transition</code> 只留颜色/阴影；<code>transform</code> 与 <code>opacity</code> 归动效层。</p>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2">
+              <div>
+                <p class="demo-cap"><b>按钮五变体</b></p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <button class="btn btn-primary demo-press">主操作</button>
+                  <button class="btn btn-secondary m-pill demo-press">次级</button>
+                  <button class="btn btn-ghost demo-press">静默</button>
+                  <button class="btn btn-text demo-press">行内链接</button>
+                  <button class="btn btn-danger demo-press">删除</button>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+                  <button class="btn btn-secondary btn-sm m-pill">小号</button>
+                  <button class="btn btn-primary btn-sm">小号主操作</button>
+                  <button class="btn btn-primary" disabled>禁用</button>
+                  <button class="btn btn-primary"><span class="spinner" style="width:14px;height:14px"></span>保存中</button>
+                  <button class="btn btn-secondary m-pill" style="width:120px">块级</button>
+                </div>
+                <p class="demo-note">一屏只有一个 <code>primary</code>。危险操作不用主按钮位置。</p>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>图标按钮</b>（必须有中文 aria-label）</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <button class="icon-btn" aria-label="刷新">↻</button>
+                  <button class="icon-btn is-bordered" aria-label="导出">↓</button>
+                  <button class="icon-btn is-bordered" aria-label="筛选">≡</button>
+                  <button class="icon-btn is-bordered is-danger" aria-label="删除">✕</button>
+                  <button class="icon-btn icon-btn-sm is-bordered" aria-label="更多">⋯</button>
+                </div>
+                <p class="demo-cap" style="margin-top:16px"><b>标签四态</b></p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <span class="tag tone-ok"><span class="tag-dot"></span>正常</span>
+                  <span class="tag tone-info"><span class="tag-dot"></span>进行中</span>
+                  <span class="tag tone-danger"><span class="tag-dot"></span>异常</span>
+                  <span class="tag tone-neutral"><span class="tag-dot"></span>停用</span>
+                  <span class="tag"><span class="tag-dot"></span>未设置</span>
+                </div>
+                <p class="demo-cap" style="margin-top:16px"><b>权限片</b></p>
+                <div class="perm-chips">
+                  <span class="perm-chip is-on">system:user:add</span>
+                  <span class="perm-chip is-on">system:user:edit</span>
+                  <span class="perm-chip">system:user:remove</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-3" style="margin-top:6px">
+              <div>
+                <p class="demo-cap"><b>字段与输入</b></p>
+                <div class="stack" style="gap:12px">
+                  <div class="field">
+                    <label class="field-label">账号<span class="req">*</span></label>
+                    <div class="input-shell"><input value="chensy" aria-label="账号"></div>
+                    <span class="field-hint">4–24 位，字母开头</span>
+                  </div>
+                  <div class="field">
+                    <label class="field-label">邮箱</label>
+                    <div class="input-shell is-invalid"><input value="chen@bad" aria-label="邮箱"></div>
+                    <span class="field-error">域名不合法</span>
+                  </div>
+                  <div class="field">
+                    <label class="field-label">备注</label>
+                    <div class="input-shell is-multiline"><textarea rows="2" aria-label="备注">多行输入（is-multiline）</textarea></div>
+                  </div>
+                  <div class="field">
+                    <label class="field-label">禁用态</label>
+                    <div class="input-shell is-disabled"><input value="不可编辑" disabled aria-label="禁用示例"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="showcase-static">
+                <p class="demo-cap"><b>下拉（就地摊开）</b></p>
+                <div class="input-shell select-trigger" style="margin-bottom:8px">
+                  <span class="select-value">正常</span><span class="select-caret">⌄</span>
+                </div>
+                <div class="select-menu m-float">
+                  <div class="select-search"><div class="input-shell"><input placeholder="搜索…" aria-label="搜索选项"></div></div>
+                  <div class="select-options">
+                    <div class="select-option is-active is-selected"><span class="opt-label">正常</span><span>✓</span></div>
+                    <div class="select-option"><span class="opt-label">停用</span></div>
+                    <div class="select-option is-disabled"><span class="opt-label">已锁定</span></div>
+                    <div class="select-option"><span class="opt-label">待审核</span></div>
+                  </div>
+                </div>
+                <p class="demo-note">真实组件：<code>Teleport</code> + <code>position: fixed</code> + 方向键/Enter/Esc。</p>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>勾选 / 开关 / 分段</b></p>
+                <div class="stack" style="gap:14px">
+                  <div style="display:flex;gap:18px;flex-wrap:wrap">
+                    <span class="checkbox is-on"><span class="checkbox-box">✓</span></span>
+                    <span class="checkbox"><span class="checkbox-box"></span></span>
+                    <span class="checkbox is-partial"><span class="checkbox-box">–</span></span>
+                    <span class="checkbox is-disabled"><span class="checkbox-box"></span></span>
+                  </div>
+                  <div style="display:flex;gap:18px;flex-wrap:wrap">
+                    <span class="switch is-on"><span class="switch-track"><span class="switch-knob"></span></span>启用</span>
+                    <span class="switch"><span class="switch-track"><span class="switch-knob"></span></span>关闭</span>
+                  </div>
+                  <div class="segmented m-groove" style="align-self:flex-start">
+                    <span class="seg-thumb m-pill" style="left:3px;width:64px"></span>
+                    <button class="is-active">表格</button><button>看板</button><button>矩阵</button>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <span class="avatar" style="background:linear-gradient(140deg,#2f6f4e,#82dd2d)">示</span>
+                    <span class="avatar" style="background:linear-gradient(140deg,#275a96,#92bdf5)">陈</span>
+                    <span class="avatar" style="background:linear-gradient(140deg,#5b4597,#bfaaf4)">李</span>
+                    <span class="avatar" style="background:var(--ink-faint)">+9</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-3" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>树</b></p>
+                <div class="tree m-surface" style="padding:8px;border-radius:var(--r-md)">
+                  <div class="tree-row"><span class="tree-toggle is-open">▸</span><span class="tree-label">平台组</span><span class="tree-count">12</span></div>
+                  <div class="tree-row is-selected" style="padding-left:22px"><span class="tree-toggle is-leaf">▸</span><span class="tree-label">前端</span><span class="tree-count">5</span></div>
+                  <div class="tree-row" style="padding-left:22px"><span class="tree-toggle is-leaf">▸</span><span class="tree-label">后端</span><span class="tree-count">7</span></div>
+                  <div class="tree-row"><span class="tree-toggle">▸</span><span class="tree-label">产品组</span><span class="tree-count">9</span></div>
+                </div>
+              </div>
+              <div>
+                <p class="demo-cap"><b>空态 / 骨架</b></p>
+                <div class="empty m-surface" style="border-radius:var(--r-md);padding:24px 16px">
+                  <span class="empty-ico" style="background:var(--hover-bg)">◌</span>
+                  <span class="empty-title">还没有部门</span>
+                  <span>先建一个根部门，再往下挂子部门</span>
+                  <button class="btn btn-secondary btn-sm m-pill">新建部门</button>
+                </div>
+                <div class="stack" style="gap:8px;margin-top:12px">
+                  <span class="skeleton" style="width:70%"></span>
+                  <span class="skeleton" style="width:92%"></span>
+                  <span class="skeleton" style="width:54%"></span>
+                </div>
+              </div>
+              <div>
+                <p class="demo-cap"><b>只读信息块 / 代码块</b></p>
+                <div class="kv-grid">
+                  <div class="kv"><div class="kv-label">最近登录 IP</div><div class="kv-value tnum">10.4.2.19</div></div>
+                  <div class="kv"><div class="kv-label">登录次数</div><div class="kv-value tnum">1,284</div></div>
+                  <div class="kv span-2"><div class="kv-label">权限标识</div><div class="kv-value mono">system:user:edit</div></div>
+                </div>
+                <pre class="code-block" style="margin-top:10px">POST /api/system/user
+{ "username": "chensy", "deptId": 12 }</pre>
+              </div>
+            </div>
+
+            <div class="demo-kbd-row" style="margin-top:18px">
+              <b style="font-size:12px">键盘：</b>
+              <span class="kbd">↑</span><span class="kbd">↓</span> 移动
+              <span class="kbd">Enter</span> 选中
+              <span class="kbd">Esc</span> 只关当前层
+              <span class="kbd">Tab</span> 放行焦点
+            </div>
+          </section>
+
+          <!-- ============================================================
+               05 表格与分页
+               ============================================================ -->
+          <section class="band" id="table">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">05 · 表格与分页</h2></div>
+                <p class="demo-cap">吸顶表头 + 操作列吸附右侧 + 勾选行 + 树行 + 等宽编码片。<b>横向滚动时行操作始终可见。</b></p>
+              </div>
+              <div class="band-tools">
+                <button class="icon-btn is-bordered" aria-label="刷新">↻</button>
+                <button class="icon-btn is-bordered" aria-label="导出">↓</button>
+                <button class="icon-btn is-bordered" aria-label="全部展开">⌄</button>
+              </div>
+            </div>
+
+            <div class="panel m-surface">
+              <header class="panel-head">
+                <div style="display:flex;align-items:baseline;gap:12px">
+                  <h2 class="section-label">用户列表</h2>
+                  <span class="panel-meta">共 128 条</span>
+                </div>
+                <div class="panel-tools">
+                  <button class="icon-btn is-bordered" aria-label="刷新">↻</button>
+                  <button class="icon-btn is-bordered" aria-label="导出">↓</button>
+                </div>
+              </header>
+
+              <div class="table-wrap" style="max-height:320px;overflow:auto">
+                <table class="table" style="min-width:920px">
+                  <thead>
+                    <tr>
+                      <th class="col-check"><span class="checkbox"><span class="checkbox-box"></span></span></th>
+                      <th class="is-sortable"><span class="th-inner">账号<span class="sort-ico is-on">↑</span></span></th>
+                      <th>姓名 / 部门</th>
+                      <th>角色</th>
+                      <th>状态</th>
+                      <th>创建时间</th>
+                      <th class="col-actions">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="is-selected">
+                      <td class="col-check"><span class="checkbox is-on"><span class="checkbox-box">✓</span></span></td>
+                      <td><span class="code-chip">chensy</span></td>
+                      <td>
+                        <div class="cell-main">
+                          <span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#2f6f4e,#82dd2d);font-size:11px">陈</span>
+                          <div><div class="cell-title">陈思远</div><div class="cell-sub">研发中心 · 平台组</div></div>
+                        </div>
+                      </td>
+                      <td>系统管理员</td>
+                      <td><span class="tag tone-ok"><span class="tag-dot"></span>正常</span></td>
+                      <td class="tnum">2026-11-02 10:14</td>
+                      <td class="col-actions"><div class="row-actions"><button class="btn btn-text btn-sm">编辑</button><button class="btn btn-text btn-sm is-danger">删除</button></div></td>
+                    </tr>
+                    <tr>
+                      <td class="col-check"><span class="checkbox"><span class="checkbox-box"></span></span></td>
+                      <td><span class="code-chip">liyf</span></td>
+                      <td>
+                        <div class="cell-main">
+                          <span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#275a96,#92bdf5);font-size:11px">李</span>
+                          <div><div class="cell-title">李一凡</div><div class="cell-sub">产品中心 · 设计组</div></div>
+                        </div>
+                      </td>
+                      <td>产品经理</td>
+                      <td><span class="tag tone-info"><span class="tag-dot"></span>邀请中</span></td>
+                      <td class="tnum">2026-11-20 16:02</td>
+                      <td class="col-actions"><div class="row-actions"><button class="btn btn-text btn-sm">编辑</button><button class="btn btn-text btn-sm is-danger">删除</button></div></td>
+                    </tr>
+                    <tr>
+                      <td class="col-check"><span class="checkbox"><span class="checkbox-box"></span></span></td>
+                      <td><span class="code-chip">wangq</span></td>
+                      <td>
+                        <div class="cell-main">
+                          <span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#5b4597,#bfaaf4);font-size:11px">王</span>
+                          <div><div class="cell-title">王倩</div><div class="cell-sub">运营中心 · 内容组</div></div>
+                        </div>
+                      </td>
+                      <td>内容运营</td>
+                      <td><span class="tag tone-neutral"><span class="tag-dot"></span>停用</span></td>
+                      <td class="tnum">2026-09-08 09:30</td>
+                      <td class="col-actions"><div class="row-actions"><button class="btn btn-text btn-sm">编辑</button><button class="btn btn-text btn-sm is-danger">删除</button></div></td>
+                    </tr>
+                    <tr>
+                      <td class="col-check"><span class="checkbox is-partial"><span class="checkbox-box">–</span></span></td>
+                      <td><span class="code-chip">zhaom</span></td>
+                      <td>
+                        <div class="cell-main">
+                          <span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#94384c,#f2a3b1);font-size:11px">赵</span>
+                          <div><div class="cell-title">赵敏</div><div class="cell-sub">财务部</div></div>
+                        </div>
+                      </td>
+                      <td>审计员</td>
+                      <td><span class="tag tone-danger"><span class="tag-dot"></span>异常</span></td>
+                      <td class="tnum">2026-08-14 11:11</td>
+                      <td class="col-actions"><div class="row-actions"><button class="btn btn-text btn-sm">编辑</button><button class="btn btn-text btn-sm is-danger">删除</button></div></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="pager">
+                <span class="pager-info">共 <b>128</b> 条 · 第 <b>1</b> / 13 页</span>
+                <div class="pager-ctrl">
+                  <button class="pg-btn" disabled>‹</button>
+                  <button class="pg-btn is-active m-pill">1</button>
+                  <button class="pg-btn">2</button>
+                  <button class="pg-btn">3</button>
+                  <span class="pg-dots">…</span>
+                  <button class="pg-btn">13</button>
+                  <button class="pg-btn">›</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="demo-note">操作列吸附的实现要点：<code>position: sticky; right: 0</code> + 不透明底，hover/选中态用"半透明色叠在实色底上"，否则会透出下层滚动文字。</p>
+          </section>
+
+          <!-- ============================================================
+               06 图表族
+               ============================================================ -->
+          <section class="band" id="charts">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">06 · 图表族（纯 SVG / DOM，无图表库）</h2></div>
+                <p class="demo-cap">虚线网格 + 10px 等宽刻度 + 常驻只动 transform/opacity。每个图必须配一句人话结论。</p>
+              </div>
+              <div class="band-tools">
+                <div class="segmented m-groove">
+                  <span class="seg-thumb m-pill" style="left:3px;width:56px"></span>
+                  <button class="is-active">折线</button><button>泳道</button><button>热力</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="demo-cap"><b>趋势图</b>（区间带 + 第二序列虚线 + 悬停竖线 + 节点）</p>
+            <div class="trend tone-blue" id="trendDemo" style="height:220px"></div>
+            <p class="demo-note">峰值在 14:00，比上周同日高 12%；18 点后回落。</p>
+
+            <div class="demo-grid cols-2" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>柱状图</b>（失败量是柱顶红段，不是第二根柱）</p>
+                <div class="bars" id="barsDemo" style="height:200px"></div>
+                <p class="demo-note">当前柱（周三）青柠 + 斜线；失败占比直接叠在柱顶。</p>
+              </div>
+              <div style="display:flex;gap:26px;flex-wrap:wrap;align-items:center">
+                <div>
+                  <p class="demo-cap"><b>刻度环</b>（60 根刻度，每 5 根加粗）</p>
+                  <div class="tick-ring" id="ringDemo" style="width:168px;height:168px">
+                    <svg viewBox="0 0 1 1" width="168" height="168" role="img" aria-label="已授权 70%"></svg>
+                    <div class="tick-ring-center">
+                      <span class="tick-ring-value tnum">70<sup>%</sup></span>
+                      <span class="tick-ring-label">已授权</span>
+                    </div>
+                  </div>
+                </div>
+                <div style="flex:1;min-width:180px">
+                  <p class="demo-cap"><b>图例</b>（分类色只区分类别）</p>
+                  <div class="stack" style="gap:8px">
+                    <div style="display:flex;align-items:center;gap:8px" class="cat-1"><span class="legend-dot"></span><span class="legend-label">沙 · 部门</span><span class="tnum mono">42%</span></div>
+                    <div style="display:flex;align-items:center;gap:8px" class="cat-2"><span class="legend-dot"></span><span class="legend-label">天 · 角色</span><span class="tnum mono">28%</span></div>
+                    <div style="display:flex;align-items:center;gap:8px" class="cat-3"><span class="legend-dot"></span><span class="legend-label">丁香 · 菜单</span><span class="tnum mono">18%</span></div>
+                    <div style="display:flex;align-items:center;gap:8px" class="cat-5"><span class="legend-dot"></span><span class="legend-label">薄荷 · 其他</span><span class="tnum mono">12%</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>热力格 7×24</b>（对角线波纹点亮；失败占比高者斜线）</p>
+                <div class="heat" id="heatDemo"></div>
+                <div class="heat-foot">
+                  <span class="heat-readout">周三 14:00 最高 · 128 次 · 失败 6.2%</span>
+                  <span class="heat-legend">
+                    <i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i>
+                    <i class="is-risky" style="margin-left:10px"></i>失败占比高
+                  </span>
+                </div>
+              </div>
+              <div>
+                <p class="demo-cap"><b>时间轴泳道</b>（"现在"线 + 慢操作斜线 + 失败红描边）</p>
+                <div class="swimlane" id="swimDemo" style="--swim-cols:24"></div>
+                <p class="demo-note">默认聚焦「首条 −1h ～ 现在 +1h」；角上按钮切全天。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               07 浮层与反馈
+               ============================================================ -->
+          <section class="band" id="overlays">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">07 · 浮层与反馈</h2></div>
+                <p class="demo-cap">真实使用是 <code>Teleport to body</code> + <code>fixed</code>；这里把遮罩收进框里，方便对照。</p>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2">
+              <div>
+                <p class="demo-cap"><b>弹窗</b>（两列表单 + 取消/保存；从触发点展开）</p>
+                <div class="demo-viewport" style="height:380px">
+                  <div class="overlay">
+                    <div class="modal" style="max-width:440px">
+                      <div class="modal-head">
+                        <div><div class="modal-title">新建用户</div><div class="modal-sub">账号创建后需重置初始密码</div></div>
+                        <button class="icon-btn" aria-label="关闭">✕</button>
+                      </div>
+                      <div class="modal-body">
+                        <div class="form-grid">
+                          <div class="field"><label class="field-label">账号<span class="req">*</span></label><div class="input-shell"><input value="zhangsan" aria-label="账号"></div></div>
+                          <div class="field"><label class="field-label">姓名<span class="req">*</span></label><div class="input-shell"><input value="张三" aria-label="姓名"></div></div>
+                          <div class="field span-2"><label class="field-label">部门</label><div class="input-shell select-trigger"><span class="select-value is-placeholder">请选择部门</span><span class="select-caret">⌄</span></div></div>
+                          <div class="field span-2"><label class="field-label">启用</label><span class="switch is-on"><span class="switch-track"><span class="switch-knob"></span></span>创建后可登录</span></div>
+                        </div>
+                      </div>
+                      <div class="modal-foot"><button class="btn btn-ghost">取消</button><button class="btn btn-primary">保存</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>抽屉</b>（列表行 → 抽屉：一块玻璃生长，内容随后级联）</p>
+                <div class="demo-viewport" style="height:320px">
+                  <div class="drawer-overlay overlay">
+                    <div class="drawer" style="width:300px">
+                      <div class="drawer-head">
+                        <div><div class="modal-title">陈思远</div><div class="modal-sub">chensy · 研发中心</div></div>
+                        <button class="icon-btn" aria-label="关闭">✕</button>
+                      </div>
+                      <div class="drawer-body">
+                        <dl class="spec-plate" style="min-width:0;margin-bottom:12px">
+                          <div class="spec-row"><dt>角色</dt><dd>系统管理员</dd></div>
+                          <div class="spec-row"><dt>最近登录</dt><dd>12-03 09:41</dd></div>
+                          <div class="spec-row"><dt>状态</dt><dd class="is-lime">正常</dd></div>
+                        </dl>
+                        <div class="kv-grid">
+                          <div class="kv"><div class="kv-label">登录次数</div><div class="kv-value tnum">1,284</div></div>
+                          <div class="kv"><div class="kv-label">最近 IP</div><div class="kv-value tnum">10.4.2.19</div></div>
+                        </div>
+                        <div class="section-label" style="margin-top:14px">最近操作</div>
+                        <div class="swimlane is-compact" style="--swim-cols:12;margin-top:8px" id="swimMini"></div>
+                      </div>
+                      <div class="drawer-foot"><button class="btn btn-ghost">关闭</button><button class="btn btn-primary">编辑</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-3" style="margin-top:18px">
+              <div>
+                <p class="demo-cap"><b>确认框</b>（危险操作不用 toast 替代）</p>
+                <div class="m-surface" style="border-radius:var(--r-lg);padding:18px 20px">
+                  <div class="confirm-body">
+                    <span class="confirm-icon is-danger">!</span>
+                    <div>
+                      <div style="font-size:15px;font-weight:700">删除角色</div>
+                      <div class="confirm-text">确认删除 <b>审计员</b>？该角色下的 12 个账号会失去对应权限，此操作不可撤销。</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+                    <button class="btn btn-ghost btn-sm">取消</button>
+                    <button class="btn btn-danger btn-sm">删除</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="showcase-static">
+                <p class="demo-cap"><b>用户菜单 / 轻提示牌堆</b></p>
+                <div class="menu-pop m-float" style="min-width:0;max-width:220px;position:static;margin-bottom:12px">
+                  <div class="menu-head"><div style="font-weight:680">示例用户</div><div class="soft" style="font-size:12px">@demo · 信息中心</div></div>
+                  <div class="menu-item">修改密码</div>
+                  <div class="menu-item">外观设置</div>
+                  <div class="menu-item is-danger">退出登录</div>
+                </div>
+                <div class="toast-host is-expanded" id="toastHost">
+                  <div class="toast-slot" style="--depth:0"><div class="toast m-float tone-ok"><span class="toast-dot"></span><span class="toast-msg">已保存 3 项修改</span><button class="toast-close" aria-label="关闭">✕</button></div></div>
+                  <div class="toast-slot" style="--depth:1"><div class="toast m-float tone-info"><span class="toast-dot"></span><span class="toast-msg">正在导出当前查询结果…</span></div></div>
+                  <div class="toast-slot" style="--depth:2"><div class="toast m-float tone-danger"><span class="toast-dot"></span><span class="toast-msg">登录已过期，请重新登录</span></div></div>
+                </div>
+                <button class="btn btn-secondary btn-sm m-pill" id="pushToast" style="margin-top:8px">推一条提示</button>
+              </div>
+
+              <div class="showcase-static">
+                <p class="demo-cap"><b>底部浮条</b>（批量操作与未保存变更共用）</p>
+                <div class="float-bar" style="margin-top:6px">
+                  <span class="float-bar-count">已选 <b class="tnum">3</b> 项</span>
+                  <span class="float-bar-sep"></span>
+                  <button class="btn btn-text btn-sm">启用</button>
+                  <button class="btn btn-text btn-sm is-danger">删除</button>
+                  <button class="btn btn-text btn-sm float-bar-clear">取消选择</button>
+                </div>
+                <div class="float-bar" style="margin-top:10px">
+                  <span class="float-bar-count">参数 <b class="tnum">4</b> 项未保存</span>
+                  <span class="float-bar-sep"></span>
+                  <button class="btn btn-text btn-sm">撤销</button>
+                  <button class="btn btn-secondary btn-sm">提交</button>
+                </div>
+                <p class="demo-note">深色玻璃在两态都是深色面；同屏只出现一条。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               08 版式
+               ============================================================ -->
+          <section class="sect" id="layouts">
+            <div class="band-label">
+              <div class="section-mark"><h2 class="section-mark-title">08 · 十种版式</h2></div>
+              <p class="demo-cap">同一份数据的不同读法。每页只有一个主角。</p>
+            </div>
+
+            <!-- 8.1 Bento 工作台 -->
+            <p class="demo-cap"><b>① 主次布局（Bento 工作台）</b> 8 列主卡 + 4 列侧块，主卡是全页唯一渐变面</p>
+            <div class="bento-grid" style="margin-bottom:22px">
+              <div class="bento bento-hero">
+                <div class="hero-head">
+                  <div>
+                    <span class="page-date">2026年12月3日 · 周四</span>
+                    <div class="metric metric-xl"><span class="metric-label">今日操作</span><span class="metric-figure tnum">12,486<sup class="metric-unit">次</sup></span></div>
+                  </div>
+                  <div class="hero-actions">
+                    <button class="pill-btn">近 7 天</button>
+                    <button class="pill-btn is-dark">查看日志</button>
+                  </div>
+                </div>
+                <div class="hero-body">
+                  <div class="hero-figure">
+                    <div class="hero-delta">
+                      <span class="delta-pill is-up"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M4 1.2 7 6H1z" fill="currentColor"/></svg><span class="tnum">+12.4%</span></span>
+                      <span class="soft" style="font-size:12px">较上周同日</span>
+                    </div>
+                    <dl class="hero-readouts">
+                      <div><dt>成功</dt><dd class="tnum">99.2%</dd></div>
+                      <div><dt>失败</dt><dd class="tnum" style="color:var(--red-text)">3</dd></div>
+                      <div><dt>慢操作</dt><dd class="tnum">18</dd></div>
+                    </dl>
+                  </div>
+                  <div class="hero-chart trend tone-blue" id="heroTrend" style="height:100%;min-height:150px"></div>
+                </div>
+              </div>
+
+              <div class="bento bento-side">
+                <div>
+                  <div class="side-top"><span class="side-label">数据权限分布</span><span class="side-ico">⋯</span></div>
+                  <ul class="share-list">
+                    <li class="cat-1"><span class="share-label">全部数据</span><span class="share-track"><i style="width:42%"></i></span><span class="share-value tnum">42% <small>· 3 角色</small></span></li>
+                    <li class="cat-2"><span class="share-label">本部门</span><span class="share-track"><i style="width:28%"></i></span><span class="share-value tnum">28% <small>· 2 角色</small></span></li>
+                    <li class="cat-3"><span class="share-label">本部门及以下</span><span class="share-track"><i style="width:18%"></i></span><span class="share-value tnum">18% <small>· 1 角色</small></span></li>
+                    <li class="cat-5"><span class="share-label">仅本人</span><span class="share-track"><i style="width:12%"></i></span><span class="share-value tnum">12% <small>· 1 角色</small></span></li>
+                  </ul>
+                </div>
+                <div class="side-foot"><span class="faint" style="font-size:11.5px">每 5 分钟刷新</span><button class="btn btn-text btn-sm">明细</button></div>
+              </div>
+
+              <div class="bento bento-third">
+                <div class="bento-head"><div class="section-mark"><h3 class="section-mark-title">在线账号</h3></div><span class="bento-meta">PEAK 1,402</span></div>
+                <div class="ring-wrap">
+                  <div class="tick-ring" id="bentoTicks" style="width:132px;height:132px">
+                    <svg viewBox="0 0 1 1" width="132" height="132" role="img" aria-label="在线 78%"></svg>
+                    <div class="tick-ring-center"><span class="tick-ring-value tnum" style="font-size:24px">1,284</span><span class="tick-ring-label">在线</span></div>
+                  </div>
+                  <dl class="ring-readouts">
+                    <div><dt>峰值</dt><dd class="tnum">1,402</dd></div>
+                    <div><dt>昨日同时</dt><dd class="tnum">1,196</dd></div>
+                  </dl>
+                </div>
+              </div>
+
+              <div class="bento bento-wide">
+                <div class="bento-head"><div class="section-mark"><h3 class="section-mark-title">操作趋势</h3></div><span class="bento-meta">近 24H</span></div>
+                <div class="trend tone-blue" id="bentoTrend" style="height:132px"></div>
+              </div>
+
+              <div class="bento bento-full">
+                <div class="bento-head"><div class="section-mark"><h3 class="section-mark-title">常用入口</h3></div><span class="bento-meta">4 项</span></div>
+                <div class="shortcut-grid">
+                  <div class="quick-link m-pill"><span class="quick-ico">＋</span><span class="quick-text"><span class="quick-title">新建用户</span><span class="quick-sub">账号与部门</span></span><span class="quick-go">›</span></div>
+                  <div class="quick-link m-pill"><span class="quick-ico">◈</span><span class="quick-text"><span class="quick-title">角色授权</span><span class="quick-sub">菜单 × 角色矩阵</span></span><span class="quick-go">›</span></div>
+                  <div class="quick-link m-pill"><span class="quick-ico">☰</span><span class="quick-text"><span class="quick-title">操作日志</span><span class="quick-sub">按模块分泳道</span></span><span class="quick-go">›</span></div>
+                  <div class="quick-link m-pill"><span class="quick-ico">⌗</span><span class="quick-text"><span class="quick-title">代码生成</span><span class="quick-sub">表 → 字段 → 代码</span></span><span class="quick-go">›</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8.2 横带分层 -->
+            <p class="demo-cap"><b>② 横带分层（日志页）</b> 读数条 → 趋势 → 异常聚合 → 明细，整宽不卡片化</p>
+            <div class="band" style="background:var(--surface);border-radius:var(--r-lg)">
+              <div class="readout-strip" style="padding-bottom:14px;border-bottom:1px solid var(--line)">
+                <div class="metric metric-m"><span class="metric-label">今日</span><span class="metric-figure tnum">3,204</span></div>
+                <div class="metric metric-m"><span class="metric-label">失败</span><span class="metric-figure tnum">12</span></div>
+                <div class="metric metric-m is-alert"><span class="metric-label">慢操作</span><span class="metric-figure tnum">38</span></div>
+                <div class="metric metric-m"><span class="metric-label">平均耗时</span><span class="metric-figure tnum">126<sup class="metric-unit">ms</sup></span></div>
+              </div>
+              <div class="trend tone-ink" id="bandTrend" style="height:110px;margin-top:12px"></div>
+              <div class="alert-grid" style="margin-top:14px">
+                <div class="alert-card">
+                  <div class="alert-head" style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12.5px">14:02 · 批量删除</b><span class="tag tone-danger"><span class="tag-dot"></span>失败 3</span></div>
+                  <p style="margin:0;font-size:12px;line-height:1.6;color:var(--ink-muted)">system:user:remove 连续超时，涉及 3 个账号。</p>
+                </div>
+                <div class="alert-card">
+                  <div class="alert-head" style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:12.5px">11:40 · 导出</b><span class="tag tone-neutral"><span class="tag-dot"></span>慢 2.4s</span></div>
+                  <p style="margin:0;font-size:12px;line-height:1.6;color:var(--ink-muted)">全量导出未加时间范围，建议限制 90 天。</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8.3 看板 -->
+            <p class="demo-cap" style="margin-top:22px"><b>③ 看板分列</b> 列着分类色；只有单字段可更新的分列可拖拽</p>
+            <div class="board-toolbar">
+              <div class="input-shell"><input placeholder="搜索账号 / 姓名" aria-label="搜索"></div>
+              <div class="segmented m-groove">
+                <span class="seg-thumb m-pill" style="left:3px;width:64px"></span>
+                <button class="is-active">按状态</button><button>按部门</button><button>按角色</button>
+              </div>
+              <span class="spacer"></span>
+              <button class="btn btn-secondary btn-sm m-pill">重置</button>
+            </div>
+            <div class="board is-draggable">
+              <div class="board-col cat-5">
+                <div class="board-col-head"><span class="board-dot"></span><span class="board-col-title">正常</span><span class="board-col-count">24</span></div>
+                <div class="board-col-body">
+                  <div class="board-card">
+                    <div class="ucard-head"><span class="avatar" style="width:30px;height:30px;background:linear-gradient(140deg,#2f6f4e,#82dd2d);font-size:11px">陈</span><div><div class="ucard-name">陈思远</div><div class="ucard-sub">平台组 · 系统管理员</div></div></div>
+                    <div class="ucard-tags"><span class="tag tone-ok"><span class="tag-dot"></span>正常</span><span class="tag">MFA</span></div>
+                    <div class="ucard-foot"><span class="ucard-time">09:41 登录</span><span class="ucard-state">在线</span></div>
+                  </div>
+                  <div class="board-card">
+                    <div class="ucard-head"><span class="avatar" style="width:30px;height:30px;background:linear-gradient(140deg,#275a96,#92bdf5);font-size:11px">李</span><div><div class="ucard-name">李一凡</div><div class="ucard-sub">设计组 · 产品经理</div></div></div>
+                    <div class="ucard-tags"><span class="tag tone-ok"><span class="tag-dot"></span>正常</span></div>
+                    <div class="ucard-foot"><span class="ucard-time">昨天 18:02</span><span class="ucard-state is-off">离线</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="board-col cat-2 is-over">
+                <div class="board-col-head"><span class="board-dot"></span><span class="board-col-title">邀请中</span><span class="board-col-count">6</span></div>
+                <div class="board-col-body">
+                  <div class="board-card is-placeholder" style="height:88px"></div>
+                  <div class="board-card">
+                    <div class="ucard-head"><span class="avatar" style="width:30px;height:30px;background:linear-gradient(140deg,#5b4597,#bfaaf4);font-size:11px">王</span><div><div class="ucard-name">王倩</div><div class="ucard-sub">内容组 · 运营</div></div></div>
+                    <div class="ucard-tags"><span class="tag tone-info"><span class="tag-dot"></span>待确认</span></div>
+                    <div class="ucard-foot"><span class="ucard-time">12-01 发出</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="board-col cat-4">
+                <div class="board-col-head"><span class="board-dot"></span><span class="board-col-title">已停用</span><span class="board-col-count">3</span></div>
+                <div class="board-col-body">
+                  <div class="board-card">
+                    <div class="ucard-head"><span class="avatar" style="width:30px;height:30px;background:var(--ink-faint);font-size:11px">赵</span><div><div class="ucard-name">赵敏</div><div class="ucard-sub">财务部 · 审计员</div></div></div>
+                    <div class="ucard-tags"><span class="tag tone-neutral"><span class="tag-dot"></span>停用</span></div>
+                    <div class="ucard-foot"><span class="ucard-time">08-14 停用</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="demo-note">拖拽时原位置留虚线占位（左二列），松手用弹簧落位；"按部门/按角色"分列不提供拖拽——<b>不给做不到的交互以暗示</b>。</p>
+
+            <!-- 8.4 矩阵 -->
+            <p class="demo-cap" style="margin-top:22px"><b>④ 权限矩阵</b> 菜单 × 角色，行列双吸附，悬停十字高亮，改动累计到底部浮条</p>
+            <div class="matrix" id="matrixDemo" style="--mx-cols:5;--mx-label-w:240px;--mx-col-w:104px"></div>
+            <p class="demo-note">内置角色整行只读（右侧"内置"列），每格可聚焦、空格切换。</p>
+
+            <!-- 8.5 画布 + 四角面板 -->
+            <p class="demo-cap" style="margin-top:22px"><b>⑤ 画布 + 四角浮动面板</b> 组织树铺满，可平移缩放；四角各放一件事</p>
+            <div class="org-canvas" id="orgDemo" style="height:420px">
+              <div class="org-dots"></div>
+              <div class="org-layer">
+                <svg class="org-links" viewBox="0 0 1000 420" preserveAspectRatio="none">
+                  <path class="org-link cat-1" d="M510 74 V100 H380 V130" style="stroke:var(--cat-1-ink);opacity:.55" />
+                  <path class="org-link cat-2" d="M510 74 V100 H780 V130" style="stroke:var(--cat-2-ink);opacity:.55" />
+                  <path class="org-link cat-2" d="M380 192 V260" style="stroke:var(--cat-2-ink);opacity:.55" />
+                  <path class="org-link cat-5" d="M780 192 V260" style="stroke:var(--cat-5-ink);opacity:.55" />
+                </svg>
+                <div class="org-node is-root cat-1" style="left:430px;top:30px;width:160px;height:44px">
+                  <span class="org-strip"></span>
+                  <span class="org-name">信息中心</span>
+                  <span class="org-meta"><span class="org-leader">负责人</span><span class="org-count">128</span></span>
+                </div>
+                <div class="org-node cat-1 is-selected" style="left:300px;top:130px;width:160px;height:62px">
+                  <span class="org-strip"></span>
+                  <span class="org-name">研发中心</span>
+                  <span class="org-meta"><span class="org-leader">陈思远</span><span class="org-count">64</span></span>
+                  <span class="org-toggle">-</span>
+                </div>
+                <div class="org-node cat-2" style="left:700px;top:130px;width:160px;height:62px">
+                  <span class="org-strip"></span>
+                  <span class="org-name">产品中心</span>
+                  <span class="org-meta"><span class="org-leader">李一凡</span><span class="org-count">28</span></span>
+                  <span class="org-toggle">+</span>
+                </div>
+                <div class="org-node cat-2 is-off" style="left:300px;top:260px;width:160px;height:56px">
+                  <span class="org-strip"></span>
+                  <span class="org-name">前端组</span>
+                  <span class="org-meta"><span class="org-leader">王倩</span><span class="org-count">12</span></span>
+                </div>
+                <div class="org-node cat-5" style="left:700px;top:260px;width:160px;height:56px">
+                  <span class="org-strip"></span>
+                  <span class="org-name">设计组</span>
+                  <span class="org-meta"><span class="org-leader">李一凡</span><span class="org-count">9</span></span>
+                </div>
+              </div>
+
+              <div class="org-panel is-tl">
+                <div class="org-card m-float" style="width:212px">
+                  <div class="org-card-title" style="font-size:16px">研发中心</div>
+                  <dl class="org-card-rows">
+                    <dt>负责人</dt><dd>陈思远</dd>
+                    <dt>编制</dt><dd class="tnum">64 / 72</dd>
+                    <dt>上级</dt><dd>信息中心</dd>
+                  </dl>
+                </div>
+              </div>
+              <div class="org-panel is-tr">
+                <dl class="spec-plate">
+                  <div class="spec-title">Org</div>
+                  <div class="spec-row"><dt>部门</dt><dd>18</dd></div>
+                  <div class="spec-row"><dt>账号</dt><dd>128</dd></div>
+                  <div class="spec-row"><dt>空编</dt><dd class="is-lime">14</dd></div>
+                </dl>
+              </div>
+              <div class="org-panel is-bl">
+                <div class="org-card m-float">
+                  <div style="font-size:12.5px;font-weight:680;margin-bottom:6px">在岗成员</div>
+                  <ul class="org-members">
+                    <li><span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#2f6f4e,#82dd2d);font-size:11px">陈</span><span>陈思远</span><span class="faint">组长</span></li>
+                    <li><span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#275a96,#92bdf5);font-size:11px">周</span><span>周珂</span><span class="faint">后端</span></li>
+                    <li><span class="avatar" style="width:26px;height:26px;background:linear-gradient(140deg,#5b4597,#bfaaf4);font-size:11px">吴</span><span>吴凡</span><span class="faint">前端</span></li>
+                  </ul>
+                </div>
+              </div>
+              <div class="org-controls m-float">
+                <button class="icon-btn" aria-label="放大">＋</button>
+                <button class="icon-btn" aria-label="缩小">－</button>
+                <button class="icon-btn" aria-label="复位">⌖</button>
+              </div>
+            </div>
+
+            <!-- 8.6 图谱舞台 -->
+            <p class="demo-cap" style="margin-top:22px"><b>⑥ 图谱舞台（珍珠玻璃）</b> 珍珠球 + 玻璃刻度表盘 + 胶囊触须（Canvas 在展廊里未运行，这里用 CSS 网架示意构图）</p>
+            <div class="rg is-stage demo-rg" style="height:440px">
+              <div class="rg-layer">
+                <svg class="rg-links" viewBox="0 0 1000 440" preserveAspectRatio="none">
+                  <g class="rg-link cat-2 is-lit"><path class="rg-path" d="M500 210 C420 190 360 170 292 150"></path></g>
+                  <g class="rg-link cat-1 is-lit"><path class="rg-path" d="M500 210 C580 190 640 170 708 150"></path></g>
+                  <g class="rg-link cat-3 is-lit"><path class="rg-path" d="M500 210 C500 270 500 300 500 330"></path></g>
+                  <g class="rg-link is-dashed"><path class="rg-path" d="M292 150 C360 120 420 110 500 120"></path></g>
+                  <g class="rg-link cat-2"><path class="rg-path" d="M292 150 C250 220 220 260 190 300"></path></g>
+                  <circle class="rg-pulse" cx="360" cy="170" r="3"></circle>
+                  <circle class="rg-pulse is-back" cx="620" cy="168" r="3"></circle>
+                </svg>
+
+                <button class="rg-node is-core" style="transform:translate(500px,210px)">
+                  <span class="demo-pearl" style="position:absolute;left:-48px;top:-48px;width:96px;height:96px;display:block"></span>
+                  <span class="rg-text" style="position:absolute;top:56px;left:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:1px;width:max-content;white-space:nowrap">
+                    <span class="rg-label">权限溯源</span><span class="rg-sub faint">1,284 条授权</span>
+                  </span>
+                </button>
+
+                <button class="rg-node is-hub cat-2" style="transform:translate(292px,150px)">
+                  <span class="rg-body"><span class="demo-dial" style="width:104px;height:104px"><i>28</i></span></span>
+                  <span class="rg-text" style="position:absolute;top:112px;left:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:1px;width:max-content;white-space:nowrap">
+                    <span class="rg-label">角色</span><span class="rg-sub faint">28 个 · 62%</span>
+                  </span>
+                </button>
+
+                <button class="rg-node is-hub cat-1" style="transform:translate(708px,150px)">
+                  <span class="rg-body"><span class="demo-dial" style="width:104px;height:104px"><i>64</i></span></span>
+                  <span class="rg-text" style="position:absolute;top:112px;left:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:1px;width:max-content;white-space:nowrap">
+                    <span class="rg-label">用户</span><span class="rg-sub faint">64 人 · 18%</span>
+                  </span>
+                </button>
+
+                <button class="rg-node is-hub cat-3" style="transform:translate(500px,372px)">
+                  <span class="rg-body"><span class="demo-dial" style="width:84px;height:84px;font-size:18px"><i style="font-size:18px">36</i></span></span>
+                  <span class="rg-text" style="position:absolute;top:92px;left:0;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:1px;width:max-content;white-space:nowrap">
+                    <span class="rg-label">菜单</span><span class="rg-sub faint">36 项 · 20%</span>
+                  </span>
+                </button>
+
+                <button class="rg-node is-item cat-2" style="transform:translate(190px,300px)">
+                  <span class="rg-body"><span class="tag" style="height:26px"><span class="tag-dot"></span>审计员</span></span>
+                </button>
+                <button class="rg-node is-item cat-2" style="transform:translate(190px,340px)">
+                  <span class="rg-body"><span class="tag" style="height:26px"><span class="tag-dot"></span>系统管理员</span></span>
+                </button>
+                <button class="rg-node is-slab cat-5 is-active" style="transform:translate(830px,330px)">
+                  <span class="rg-body"><span class="rg-rank">P7</span><span class="rg-count">18</span><span class="rg-label">资深工程师</span><span class="rg-sub faint">较上一级 +6</span></span>
+                </button>
+                <button class="rg-node is-dot" style="transform:translate(640px,70px)"><span class="rg-dot" style="width:18px;height:18px;border-radius:999px;background:var(--cat-4-ink);box-shadow:0 0 0 4px var(--cat-4-bg)"></span></button>
+              </div>
+
+              <div class="rg-corner is-tr">
+                <div class="rg-tools" style="display:inline-flex">
+                  <button aria-pressed="false">重播</button>
+                  <button aria-pressed="true">暂停</button>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button class="stage-chip">孤立页面 <span class="tnum">3</span></button>
+                  <button class="stage-chip" aria-pressed="true">缺权限标识 <span class="tnum">7</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8.7 流水线 / 样本册 / 阶梯 / 登录 -->
+            <div class="demo-grid cols-2" style="margin-top:22px">
+              <div>
+                <p class="demo-cap"><b>⑦ 代码生成流水线</b> 三步：表信息 → 字段映射 → 代码逐行级联</p>
+                <div class="m-surface" style="border-radius:var(--r-lg);padding:16px">
+                  <div class="pipe-steps m-groove" style="--pipe-i:1">
+                    <span class="pipe-thumb m-pill" style="left:calc(4px + (100% - 8px) / 3);width:calc((100% - 8px) / 3);z-index:0"></span>
+                    <button class="pipe-step is-done"><span class="pipe-step-n">✓</span>表信息</button>
+                    <button class="pipe-step is-on"><span class="pipe-step-n">2</span>字段映射</button>
+                    <button class="pipe-step"><span class="pipe-step-n">3</span>生成代码</button>
+                  </div>
+                  <div class="pipe-info" style="grid-template-columns:minmax(0,1fr) 180px">
+                    <div class="pipe-map">
+                      <div class="pipe-map-head"><span style="left:20%">表字段</span><span style="left:80%">实体属性</span></div>
+                      <svg viewBox="0 0 400 190" style="width:100%;height:170px;overflow:visible">
+                        <g fill="none" stroke-width="1.4" stroke-linecap="round">
+                          <path d="M100 24 C200 24 200 24 300 24" stroke="var(--thread-active)"></path>
+                          <path d="M100 58 C200 58 200 70 300 82" stroke="var(--thread)"></path>
+                          <path d="M100 92 C200 92 200 124 300 140" stroke="var(--thread)"></path>
+                          <path d="M100 126 C200 126 200 148 300 158" stroke="var(--thread)"></path>
+                        </g>
+                        <circle cx="200" cy="24" r="3" fill="var(--blue)"></circle>
+                        <g font-family="ui-monospace, monospace" font-size="11" fill="var(--ink-soft)">
+                          <text x="8" y="28">user_name</text><text x="8" y="62">dept_id</text>
+                          <text x="8" y="96">status</text><text x="8" y="130">create_time</text>
+                          <text x="316" y="28">userName</text><text x="316" y="86">deptId</text>
+                          <text x="316" y="144">status</text><text x="316" y="162">createTime</text>
+                        </g>
+                      </svg>
+                      <p class="pipe-note demo-cap" style="margin:0">改类型时相关连线<b>弹簧重连</b>，不是淡出淡入。</p>
+                    </div>
+                    <dl class="pipe-readouts" style="grid-template-columns:1fr">
+                      <div><dt>字段</dt><dd>12</dd></div>
+                      <div><dt>已映射</dt><dd>9</dd></div>
+                      <div><dt>待确认</dt><dd style="color:var(--red-text)">3</dd></div>
+                    </dl>
+                  </div>
+                  <pre class="code-block pipe-code" style="max-height:120px;margin-top:12px"><span class="code-line"><i>1</i>@Data</span><span class="code-line"><i>2</i>public class UserDTO {</span><span class="code-line"><i>3</i>  private String userName;</span><span class="code-line"><i>4</i>  private Long deptId;</span><span class="code-line"><i>5</i>}</span></pre>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>⑧ 字典样本册</b> 每类一卡，真实渲染 DictTag；点卡片 Flip 原地展开</p>
+                <div class="swatchbook" style="grid-template-columns:1fr">
+                  <div class="swatch m-surface">
+                    <div class="swatch-head">
+                      <span class="swatch-title"><b>用户状态</b><span class="swatch-count">5<small>项</small></span></span>
+                      <span class="swatch-chevron">⌄</span>
+                    </div>
+                    <div class="swatch-tags">
+                      <span class="tag tone-ok"><span class="tag-dot"></span>正常</span>
+                      <span class="tag tone-neutral"><span class="tag-dot"></span>停用</span>
+                      <span class="tag tone-info"><span class="tag-dot"></span>邀请中</span>
+                      <span class="tag tone-danger"><span class="tag-dot"></span>异常</span>
+                    </div>
+                    <div class="swatch-bar"><i class="tone-ok" style="flex:3"></i><i class="tone-info" style="flex:1"></i><i class="tone-neutral" style="flex:1"></i></div>
+                  </div>
+
+                  <div class="swatch m-surface is-open">
+                    <div class="swatch-head">
+                      <span class="swatch-title"><b>审批结果</b><span class="swatch-count">3<small>项</small></span></span>
+                      <span class="swatch-chevron">⌃</span>
+                    </div>
+                    <div class="swatch-editor">
+                      <div class="swatch-row">
+                        <span class="mono">按业务排序</span>
+                        <span class="mono faint">approved</span>
+                        <span class="swatch-tones"><button class="swatch-tone tone-ok is-on" aria-label="正常色"></button><button class="swatch-tone tone-info" aria-label="信息色"></button><button class="swatch-tone tone-danger" aria-label="危险色"></button></span>
+                        <span class="swatch-def is-on">默认</span>
+                        <button class="btn btn-text btn-sm">编辑</button>
+                        <button class="btn btn-text btn-sm is-danger">删除</button>
+                      </div>
+                      <div class="swatch-row">
+                        <span class="mono">驳回</span>
+                        <span class="mono faint">rejected</span>
+                        <span class="swatch-tones"><button class="swatch-tone tone-danger is-on" aria-label="危险色"></button></span>
+                        <button class="swatch-def">设为默认</button>
+                        <button class="btn btn-text btn-sm">编辑</button>
+                        <button class="btn btn-text btn-sm is-danger">删除</button>
+                      </div>
+                    </div>
+                    <div class="swatch-actions"><button class="btn btn-ghost btn-sm">取消</button><button class="btn btn-primary btn-sm">保存</button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2" style="margin-top:22px">
+              <div>
+                <p class="demo-cap"><b>⑨ 岗位阶梯</b> 台阶 = 玻璃台面 + 上沿分类色 + 光柱垂到地平线</p>
+                <div class="ladder" style="border:1px solid var(--line-strong)">
+                  <div class="ladder-stage rg is-stage demo-rg" style="height:300px;border:0;border-radius:0">
+                    <div class="rg-layer">
+                      <svg class="rg-links" viewBox="0 0 800 300" preserveAspectRatio="none">
+                        <g class="rg-link cat-1 is-lit"><path class="rg-path" d="M90 240 L210 180"></path></g>
+                        <line x1="40" y1="262" x2="760" y2="262" stroke="var(--tick-strong)" stroke-dasharray="1 5"></line>
+                      </svg>
+                      <button class="rg-node is-slab cat-5" style="transform:translate(90px,240px);--size:122px"><span class="rg-body"><span class="rg-rank">P5</span><span class="rg-count">22</span><span class="rg-label">工程师</span></span></button>
+                      <button class="rg-node is-slab cat-2 is-active" style="transform:translate(212px,178px);--size:134px"><span class="rg-body"><span class="rg-rank">P6</span><span class="rg-count">14</span><span class="rg-label">高级工程师</span></span></button>
+                      <div class="ladder-card m-float" style="position:absolute;right:10px;bottom:12px;width:206px">
+                        <div class="ladder-card-head"><span class="ladder-card-rank">P6 · 高级工程师</span><span class="tag tone-ok"><span class="tag-dot"></span>在岗</span></div>
+                        <h3>高级工程师</h3>
+                        <dl><div><dt>在岗</dt><dd>14<small>人</small></dd></div><div><dt>编制</dt><dd>18<small>人</small></dd></div></dl>
+                        <div class="ladder-card-actions"><button class="btn btn-secondary btn-sm m-pill">编辑</button><button class="btn btn-text btn-sm">成员</button></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>⑩ 全幅画布（登录卡）</b> 深色画布 + 液态玻璃登录卡，指针轻倾 ≤ 4°</p>
+                <div class="demo-viewport is-dark" style="height:432px;display:grid;place-items:center;padding:20px">
+                  <div class="login-card m-liquid m-liquid--media is-refract" style="--lg-radius:var(--r-xl);width:100%;max-width:340px">
+                    <span class="m-liquid__refract" aria-hidden="true"></span>
+                    <span class="m-liquid__edge" aria-hidden="true"></span>
+                    <span class="m-liquid__sheen" aria-hidden="true"></span>
+                    <span class="m-liquid__content" style="display:block;padding:16px 18px">
+                      <div class="login-card-inner">
+                        <div class="login-card-title" style="font-size:18px;font-weight:740;letter-spacing:-.02em;color:#fff">登录</div>
+                        <div class="login-card-sub" style="font-size:12px;color:rgba(255,255,255,.62);margin-top:4px">使用企业账号进入后台</div>
+                        <div class="login-form" style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+                          <div class="field" style="gap:6px">
+                            <label class="field-label" style="color:rgba(255,255,255,.7)">账号</label>
+                            <div class="input-shell" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);box-shadow:none">
+                              <input value="demo" aria-label="账号" style="color:#fff">
+                            </div>
+                          </div>
+                          <div class="field" style="gap:6px">
+                            <label class="field-label" style="color:rgba(255,255,255,.7)">密码</label>
+                            <div class="input-shell" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);box-shadow:none">
+                              <input type="password" value="••••••••" aria-label="密码" style="color:#fff">
+                            </div>
+                          </div>
+                          <div class="login-error" style="font-size:11.5px;color:#ff8a82">账号或密码错误，还可尝试 4 次</div>
+                          <button class="btn btn-primary btn-block m-liquid m-liquid--media is-refract is-interactive" style="--lg-radius:var(--r-sm);border:0">
+                            <span class="m-liquid__refract" aria-hidden="true"></span>
+                            <span class="m-liquid__content" style="display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;color:#fff;font-weight:660">登 录</span>
+                          </button>
+                          <div class="login-foot" style="display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.5)">
+                            <span>忘记密码</span><span class="mono">v0.4.5</span>
+                          </div>
+                        </div>
+                      </div>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               09 动效语态
+               ============================================================ -->
+          <section class="band" id="motion">
+            <div class="band-head">
+              <div>
+                <div class="section-mark"><h2 class="section-mark-title">09 · 动效语态</h2></div>
+                <p class="demo-cap">每条动效回答一句：<b>蓄（输入）/ 放（开始）/ 导（进行）/ 结（落定）/ 停摆（取消）</b>。说不出就是装饰。</p>
+              </div>
+            </div>
+
+            <div class="demo-grid cols-2">
+              <div>
+                <p class="demo-cap"><b>放 Discharge · 按压与涟漪</b></p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <button class="btn btn-primary demo-press" id="rippleBtn">按住看涟漪</button>
+                  <button class="btn btn-danger demo-press">危险操作</button>
+                  <button class="ripple-clip btn btn-secondary m-pill demo-press">次级（有壳）</button>
+                </div>
+                <p class="demo-note">涟漪从<b>真正的点击位置</b>化开；键盘触发落回中心。缩放 <code>.955</code>，抬起 <code>back.out</code>。</p>
+
+                <p class="demo-cap" style="margin-top:16px"><b>导 Conduct · 打字机 / 逐位读数</b></p>
+                <div class="demo-type m-surface" style="border-radius:var(--r-md);padding:10px 12px">
+                  <span id="typeOut"></span><span class="demo-cursor"></span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:10px;margin-top:10px">
+                  <span class="demo-count" id="countUp">0</span>
+                  <span class="demo-cap" style="margin:0">件 · 逐位滚动落定（结 Crystallize）</span>
+                </div>
+              </div>
+
+              <div>
+                <p class="demo-cap"><b>语态速查表</b></p>
+                <table class="table" style="min-width:0">
+                  <thead><tr><th>语态</th><th>用在哪</th><th style="width:90px">时长</th></tr></thead>
+                  <tbody>
+                    <tr><td><b>蓄</b> Charge</td><td>悬停抬升、输入聚焦、下拉展开</td><td class="mono">160–220ms</td></tr>
+                    <tr><td><b>放</b> Discharge</td><td>按压、涟漪、弹窗从触发点展开、行生长成抽屉、浮条升起</td><td class="mono">220–420ms</td></tr>
+                    <tr><td><b>导</b> Conduct</td><td>折线描绘、刻度环点亮、泳道生长、"现在"线、倒计时环</td><td class="mono">520–1100ms</td></tr>
+                    <tr><td><b>结</b> Crystallize</td><td>读数落定、柱子生长、卡片落位、对勾圆环、开场涟漪</td><td class="mono">420–620ms</td></tr>
+                    <tr><td><b>停摆</b> Halt</td><td>抽屉收回原行、拖拽取消飞回、浮条下沉</td><td class="mono">180–360ms</td></tr>
+                  </tbody>
+                </table>
+                <p class="demo-note">常驻动画只动 <code>transform</code> / <code>opacity</code>；<code>backdrop-filter</code> 绝不进补间；<code>prefers-reduced-motion</code> 或页面在后台时<b>直接进终态</b>，且过渡回调必须执行 <code>done()</code>。</p>
+
+                <p class="demo-cap" style="margin-top:16px"><b>结 Crystallize · 状态确认</b></p>
+                <div style="display:flex;gap:10px;align-items:center">
+                  <button class="btn btn-secondary m-pill" id="popBtn">触发 settlePop</button>
+                  <span class="tag tone-ok" id="popTag" style="height:26px"><span class="tag-dot"></span>已保存</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer style="margin:8px 0 40px;font-size:11.5px;color:var(--ink-faint);line-height:1.8">
+            展廊结束 · 样式来自 <span class="mono">assets/styles/</span> 与 <span class="mono">assets/glass/</span> 原文；
+            组件契约见 <span class="mono">references/04–11</span>，液态玻璃见 <span class="mono">references/13</span>，验收见 <span class="mono">references/12</span>。<br>
+            真实项目里这些块由 <span class="mono">ListPage / DataTable / TrendChart / RelationGraph</span> 等组件渲染，不要手抄本页标记。
+          </footer>
+
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- 液态玻璃滤镜：必须内联，否则 backdrop-filter: url(#lg-refract) 静默失效 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"
+     style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <defs>
+    <filter id="lg-refract" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="7" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="lg-refract-strong" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.005 0.009" numOctaves="2" seed="11" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="15" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+
+<script>
+/* ============================================================
+   展廊脚本：只做交互演示与重复图形的生成，不引入任何依赖。
+   真实项目里这些都由 Vue 组件 + composables/motion.ts 完成。
+   ============================================================ */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s)
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s))
+  const NS = 'http://www.w3.org/2000/svg'
+  const svg = (tag, attrs = {}) => {
+    const el = document.createElementNS(NS, tag)
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v))
+    return el
+  }
+
+  /* ── 主题 / 密度 ─────────────────────────────────────────── */
+  const root = document.documentElement
+  const themeBtn = $('#themeBtn'), densityBtn = $('#densityBtn')
+  const setTheme = (t) => {
+    root.dataset.theme = t
+    try { localStorage.setItem('showcase.theme', t) } catch {}
+  }
+  const setDensity = (d) => {
+    root.dataset.density = d
+    $$('#densitySeg button').forEach(b => b.classList.toggle('is-active', b.dataset.density === d))
+    requestAnimationFrame(() => syncSegThumbs && syncSegThumbs())
+    try { localStorage.setItem('showcase.density', d) } catch {}
+  }
+  try {
+    setTheme(localStorage.getItem('showcase.theme') || 'light')
+    setDensity(localStorage.getItem('showcase.density') || 'regular')
+  } catch { setTheme('light'); setDensity('regular') }
+  themeBtn?.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'))
+  densityBtn?.addEventListener('click', () => {
+    const order = ['regular', 'comfy', 'compact']
+    setDensity(order[(order.indexOf(root.dataset.density) + 1) % order.length])
+  })
+  $('#toggleTheme')?.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'))
+  $('#toggleDensity')?.addEventListener('click', () => densityBtn?.click())
+  $$('#densitySeg button').forEach(b => b.addEventListener('click', () => setDensity(b.dataset.density)))
+
+  /* ── 导航：滑块、折叠、滚动定位 ──────────────────────────── */
+  const nav = $('#railNav'), thumb = $('#navThumb'), frame = $('#frame')
+  const items = $$('.nav-item[data-target]', nav)
+  const crumb = $('#crumb')
+
+  function moveThumb(target, instant) {
+    if (!target || !thumb) return
+    const pr = nav.getBoundingClientRect(), tr = target.getBoundingClientRect()
+    const top = tr.top - pr.top + nav.scrollTop
+    thumb.style.transition = instant ? 'none' : 'transform .5s cubic-bezier(.16,1,.3,1), height .5s cubic-bezier(.16,1,.3,1)'
+    thumb.style.transform = `translateY(${top}px)`
+    thumb.style.height = `${tr.height}px`
+  }
+  function setActive(target) {
+    items.forEach(i => i.classList.toggle('is-active', i === target))
+    moveThumb(target, false)
+    if (target) crumb.textContent = target.querySelector('.nav-label').textContent
+  }
+  items.forEach(i => i.addEventListener('click', () => {
+    setActive(i)
+    const el = document.getElementById(i.dataset.target)
+    if (el) $('#content').scrollTo({ top: el.offsetTop - 24, behavior: 'smooth' })
+  }))
+  $('#railToggle')?.addEventListener('click', () => frame.classList.toggle('is-collapsed'))
+  window.addEventListener('resize', () => moveThumb($('.nav-item.is-active', nav), true))
+  requestAnimationFrame(() => moveThumb($('.nav-item.is-active', nav), true))
+
+  /* 滚动时同步高亮：用可视区矩形比较（比 offsetTop 更抗布局变化） */
+  const content = $('#content')
+  const sections = items.map(i => document.getElementById(i.dataset.target)).filter(Boolean)
+  let ticking = false
+  function syncByScroll() {
+    const top = content.getBoundingClientRect().top + 120
+    let active = sections[0]
+    sections.forEach(s => { if (s.getBoundingClientRect().top <= top) active = s })
+    const target = items.find(i => i.dataset.target === active?.id)
+    if (target && !target.classList.contains('is-active')) setActive(target)
+  }
+  let settleTimer = 0
+  content.addEventListener('scroll', () => {
+    if (ticking) return
+    ticking = true
+    requestAnimationFrame(() => { ticking = false; syncByScroll() })
+    clearTimeout(settleTimer)
+    settleTimer = setTimeout(syncByScroll, 180)
+  }, { passive: true })
+  window.addEventListener('load', () => setTimeout(syncByScroll, 400))
+
+  /* ── 分段选择器：把玻璃滑块对齐到当前项 ─────────────────── */
+  function syncSegThumbs() {
+    $$('.segmented').forEach(seg => {
+      const thumb = seg.querySelector('.seg-thumb')
+      const active = seg.querySelector('button.is-active')
+      if (!thumb || !active) return
+      const sr = seg.getBoundingClientRect(), ar = active.getBoundingClientRect()
+      thumb.style.left = (ar.left - sr.left) + 'px'
+      thumb.style.width = ar.width + 'px'
+    })
+  }
+  $$('.segmented button').forEach(b => b.addEventListener('click', () => {
+    $$('button', b.parentElement).forEach(x => x.classList.toggle('is-active', x === b))
+    requestAnimationFrame(syncSegThumbs)
+  }))
+  window.addEventListener('resize', syncSegThumbs)
+  requestAnimationFrame(syncSegThumbs)
+
+  /* ── 指针光斑（.m-glow / .m-liquid__sheen 同源手法） ─────── */
+  function trackGlow(rootEl, pxVar = '--px', pyVar = '--py', glowVar = null, asPercent = false) {
+    if (!rootEl) return
+    let raf = 0, pending = null
+    rootEl.addEventListener('pointermove', (e) => {
+      const r = rootEl.getBoundingClientRect()
+      pending = asPercent
+        ? { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }
+        : { x: e.clientX - r.left, y: e.clientY - r.top }
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        if (!pending) return
+        /* --lg-px/--lg-py 已用 @property 注册为 <percentage>，写 px 会被整体忽略 */
+        rootEl.style.setProperty(pxVar, asPercent ? pending.x + '%' : pending.x + 'px')
+        rootEl.style.setProperty(pyVar, asPercent ? pending.y + '%' : pending.y + 'px')
+        if (glowVar) rootEl.style.setProperty(glowVar, '.45')
+      })
+    }, { passive: true })
+    rootEl.addEventListener('pointerleave', () => { if (glowVar) rootEl.style.setProperty(glowVar, '0') })
+  }
+  const glowDemo = $('#glowDemo')
+  if (glowDemo) {
+    let raf = 0, pending = null
+    glowDemo.addEventListener('pointermove', (e) => {
+      const r = glowDemo.getBoundingClientRect()
+      pending = { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        glowDemo.style.setProperty('--px', pending.x + '%')
+        glowDemo.style.setProperty('--py', pending.y + '%')
+      })
+    }, { passive: true })
+  }
+  $$('.m-liquid.is-interactive').forEach(el => trackGlow(el, '--lg-px', '--lg-py', '--lg-glow', true))
+
+  /* ── 涟漪（放 Discharge） ────────────────────────────────── */
+  $$('.btn-primary, .btn-danger, #rippleBtn').forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => {
+      if (btn.disabled) return
+      let clip = btn.querySelector(':scope > .ripple-clip')
+      if (!clip) { clip = document.createElement('span'); clip.className = 'ripple-clip'; btn.appendChild(clip) }
+      const r = btn.getBoundingClientRect()
+      const px = e.clientX - r.left, py = e.clientY - r.top
+      const radius = Math.max(
+        Math.hypot(px, py), Math.hypot(r.width - px, py),
+        Math.hypot(px, r.height - py), Math.hypot(r.width - px, r.height - py),
+      )
+      const dot = document.createElement('span')
+      dot.className = 'ripple-dot'
+      dot.style.cssText = `left:${px}px;top:${py}px;width:20px;height:20px;translate:-50% -50%`
+      clip.appendChild(dot)
+      dot.animate(
+        [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${(radius * 2.2) / 20})`, opacity: .18 }],
+        { duration: 620, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' }
+      ).onfinish = () => dot.remove()
+    })
+  })
+
+  /* ── 趋势图（SVG） ───────────────────────────────────────── */
+  function buildTrend(host, opts = {}) {
+    if (!host) return
+    // 用真实像素宽高建 viewBox：preserveAspectRatio 拉伸会让笔画粗细失真
+    const W = Math.max(240, Math.round(host.clientWidth || 640)), H = Math.round(host.clientHeight || 180)
+    const values = opts.values || [18, 24, 21, 32, 28, 41, 36, 48, 44, 52, 46, 58]
+    const failed = opts.failed || [2, 3, 1, 4, 2, 3, 2, 5, 3, 4, 2, 3]
+    const max = Math.max(...values) * 1.25
+    const padL = 34, padR = 10, padT = 14, padB = 22
+    const x = (i) => padL + (i * (W - padL - padR)) / (values.length - 1)
+    const y = (v) => padT + (1 - v / max) * (H - padT - padB)
+    host.innerHTML = ''
+    const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, style: 'width:100%;height:100%;display:block;overflow:visible' })
+    // 网格：只画 4 条虚线
+    const grid = svg('g', { class: 'trend-grid' })
+    for (let i = 0; i <= 3; i++) {
+      const gy = padT + ((H - padT - padB) * i) / 3
+      grid.appendChild(svg('line', { x1: padL, y1: gy, x2: W - padR, y2: gy }))
+    }
+    s.appendChild(grid)
+    // 区间带
+    const band = svg('rect', {
+      class: 'trend-band', x: x(4), y: padT, width: x(8) - x(4), height: H - padT - padB,
+      fill: 'url(#showcaseHatch)', opacity: '.9',
+    })
+    const defs = svg('defs')
+    const pat = svg('pattern', { id: 'showcaseHatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(135)' })
+    pat.appendChild(svg('line', { x1: 0, y1: 0, x2: 0, y2: 6, style: 'stroke: var(--hatch-ink); stroke-width:1.5' }))
+    defs.appendChild(pat); s.appendChild(defs); s.appendChild(band)
+
+    const pts = values.map((v, i) => [x(i), y(v)])
+    // 平滑曲线
+    let d = `M ${pts[0][0]} ${pts[0][1]}`
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]
+      const cx = (x0 + x1) / 2
+      d += ` C ${cx} ${y0} ${cx} ${y1} ${x1} ${y1}`
+    }
+    s.appendChild(svg('path', { class: 'trend-line', d }))
+    // 第二序列（红色虚线）
+    let d2 = ''
+    failed.forEach((v, i) => { const px = x(i), py = y(v * 4.2); d2 += (i ? ' L ' : 'M ') + px + ' ' + py })
+    s.appendChild(svg('path', { class: 'trend-line-2', d: d2 }))
+    // 节点
+    const nodes = svg('g', { class: 'trend-nodes' })
+    pts.forEach(([px, py], i) => {
+      if (i % 2) return
+      nodes.appendChild(svg('circle', { cx: px, cy: py, r: 8.5, class: 'trend-halo' }))
+      nodes.appendChild(svg('circle', { cx: px, cy: py, r: 3.2 }))
+    })
+    s.appendChild(nodes)
+    // 游标
+    const ci = opts.cursor ?? 7
+    s.appendChild(svg('line', { class: 'trend-cursor', x1: x(ci), y1: padT, x2: x(ci), y2: H - padB }))
+    s.appendChild(svg('circle', { class: 'trend-dot', cx: x(ci), cy: y(values[ci]), r: 4 }))
+    // 轴标签
+    const axis = svg('g', { class: 'trend-axis' })
+    ;['00', '06', '12', '18', '24'].forEach((t, i) => {
+      const tx = svg('text', { x: padL + ((W - padL - padR) * i) / 4, y: H - 6, 'text-anchor': i === 0 ? 'start' : i === 4 ? 'end' : 'middle' })
+      tx.textContent = t
+      axis.appendChild(tx)
+    })
+    s.appendChild(axis)
+    host.appendChild(s)
+    // 提示浮层
+    if (opts.tip !== false) {
+      const tip = document.createElement('div')
+      tip.className = 'trend-tip m-float'
+      tip.style.left = `${(x(ci) / W) * 100}%`
+      tip.style.top = '8px'
+      tip.style.transform = 'translateX(-50%)'
+      tip.innerHTML = `<div class="trend-tip-row"><span class="tip-key"></span>操作<span></span><b class="tnum">${values[ci]}</b></div>
+        <div class="trend-tip-row"><span class="tip-key is-secondary"></span>失败<b class="tnum" style="color:var(--red-text)">${failed[ci]}</b></div>
+        <div class="trend-tip-row"><span class="faint">14:00</span></div>`
+      host.appendChild(tip)
+    }
+  }
+  buildTrend($('#trendDemo'), { cursor: 7 })
+  buildTrend($('#heroTrend'), { values: [12, 18, 15, 24, 22, 30, 26, 34], failed: [1, 2, 1, 2, 1, 3, 2, 2], cursor: 6, tip: false })
+  buildTrend($('#bentoTrend'), { values: [8, 12, 10, 16, 14, 20, 18, 24, 21, 28], failed: [1, 1, 2, 1, 1, 2, 1, 2, 1, 2], cursor: 8, tip: false })
+  buildTrend($('#bandTrend'), { values: [14, 18, 16, 22, 20, 26, 24, 30], failed: [1, 2, 1, 3, 1, 2, 1, 2], cursor: 5, tip: false })
+
+  /* ── 柱状图 ─────────────────────────────────────────────── */
+  function buildBars(host, opts = {}) {
+    if (!host) return
+    const values = opts.values || [18, 24, 16, 32, 26, 38, 28, 44, 30, 22, 26, 34]
+    const failed = opts.failed || [1, 2, 1, 3, 2, 3, 2, 4, 2, 1, 2, 3]
+    const highlight = opts.highlight ?? 7
+    const max = Math.max(...values)
+    host.innerHTML = ''
+    const plot = document.createElement('div')
+    plot.className = 'bars-plot'
+    values.forEach((v, i) => {
+      const slot = document.createElement('div')
+      slot.className = 'bar-slot' + (i === highlight ? ' is-hover' : '')
+      slot.style.height = '100%'
+      const col = document.createElement('div')
+      col.className = 'bar-col' + (i === highlight ? ' is-highlight' : '')
+      col.style.height = `${(v / max) * 88 + 8}%`
+      const f = document.createElement('span')
+      f.className = 'bar-failed'
+      f.style.height = `${(failed[i] / v) * 100}%`
+      col.appendChild(f)
+      if (i === highlight) {
+        const ro = document.createElement('span')
+        ro.className = 'bar-readout'
+        ro.textContent = v
+        ro.style.top = '-16px'
+        slot.appendChild(ro)
+      }
+      slot.appendChild(col)
+      plot.appendChild(slot)
+    })
+    host.appendChild(plot)
+    const labels = document.createElement('div')
+    labels.className = 'bars-labels'
+    const days = ['一', '二', '三', '四', '五', '六', '日', '一', '二', '三', '四', '五']
+    days.forEach((d, i) => {
+      const s = document.createElement('span')
+      s.textContent = d
+      if (i === highlight) s.className = 'is-highlight'
+      labels.appendChild(s)
+    })
+    host.appendChild(labels)
+  }
+  buildBars($('#barsDemo'))
+
+  /* ── 刻度环 ─────────────────────────────────────────────── */
+  function buildRing(host, lit = 42) {
+    const svgEl = host?.querySelector('svg')
+    if (!svgEl) return
+    const total = 60
+    for (let i = 0; i < total; i++) {
+      const a = (i / total) * Math.PI * 2 - Math.PI / 2
+      const major = i % 5 === 0
+      const r1 = major ? 0.37 : 0.4, r2 = 0.48
+      svgEl.appendChild(svg('line', {
+        class: 'ring-tick' + (i < lit ? ' is-on' : '') + (major ? ' is-major' : ''),
+        x1: 0.5 + Math.cos(a) * r1, y1: 0.5 + Math.sin(a) * r1,
+        x2: 0.5 + Math.cos(a) * r2, y2: 0.5 + Math.sin(a) * r2,
+      }))
+    }
+    const a = ((lit - 0.5) / total) * Math.PI * 2 - Math.PI / 2
+    svgEl.appendChild(svg('circle', { class: 'ring-cap', cx: 0.5 + Math.cos(a) * 0.53, cy: 0.5 + Math.sin(a) * 0.53, r: 0.022 }))
+  }
+  buildRing($('#ringDemo'), 42)
+  buildRing($('#bentoTicks'), 47)
+
+  /* ── 热力格 7×24 ────────────────────────────────────────── */
+  function buildHeat(host) {
+    if (!host) return
+    const hours = ['', '01', '', '', '04', '', '', '07', '', '', '10', '', '', '13', '', '', '16', '', '', '19', '', '', '22', '']
+    const head = document.createElement('div')
+    head.className = 'heat-hours'
+    hours.forEach(h => { const s = document.createElement('span'); s.textContent = h; head.appendChild(s) })
+    host.appendChild(head)
+    const days = ['一', '二', '三', '四', '五', '六', '日']
+    const rnd = (d, h) => (Math.sin(d * 12.9898 + h * 78.233) * 43758.5453) % 1
+    days.forEach((day, d) => {
+      const row = document.createElement('div')
+      row.className = 'heat-row'
+      const dd = document.createElement('span')
+      dd.className = 'heat-day'
+      dd.textContent = day
+      row.appendChild(dd)
+      for (let h = 0; h < 24; h++) {
+        const v = Math.abs(rnd(d, h))
+        const cell = document.createElement('button')
+        let lv = ''
+        if (h >= 8 && h <= 20) lv = v > .78 ? 'lv-4' : v > .52 ? 'lv-3' : v > .26 ? 'lv-2' : 'lv-1'
+        cell.className = 'heat-cell ' + lv
+        if (d === 2 && h >= 13 && h <= 15 && v > .4) cell.classList.add('is-risky')
+        if (d === 2 && h === 14) { cell.classList.add('is-hover', 'is-cross'); dd.classList.add('is-on') }
+        if (d === 2) cell.classList.add('is-cross')
+        cell.setAttribute('aria-label', `周${day} ${h}:00`)
+        row.appendChild(cell)
+      }
+      host.appendChild(row)
+    })
+  }
+  buildHeat($('#heatDemo'))
+
+  /* ── 泳道 ───────────────────────────────────────────────── */
+  function buildSwim(host, opts = {}) {
+    if (!host) return
+    const laneNames = opts.lanes || ['用户管理', '角色授权', '部门管理', '代码生成', '操作日志', '参数管理']
+    const compact = opts.compact
+    const head = document.createElement('div')
+    head.className = 'swim-head'
+    head.innerHTML = `<div class="swim-corner"><button class="swim-zoom">全天</button></div><div></div>`
+    host.appendChild(head)
+    const body = document.createElement('div')
+    body.className = 'swim-body'
+    const grid = document.createElement('div')
+    grid.className = 'swim-grid'
+    body.appendChild(grid)
+
+    const seg = (a, b) => ({ left: `${a}%`, width: `${Math.max(b - a, 1.2)}%` })
+    const lanes = [
+      [{ ...seg(4, 14), n: 3 }, { ...seg(28, 40), n: 5 }, { ...seg(62, 74), n: 2, slow: true }],
+      [{ ...seg(10, 20), n: 1 }, { ...seg(44, 52), n: 2, failed: true }],
+      [{ ...seg(18, 24), n: 1 }, { ...seg(56, 64), n: 3 }],
+      [{ ...seg(34, 46), n: 4 }, { ...seg(78, 86), n: 1 }],
+      [{ ...seg(2, 12), n: 6 }, { ...seg(24, 34), n: 3 }, { ...seg(50, 60), n: 2, slow: true }],
+      [{ ...seg(40, 48), n: 1 }],
+    ]
+    laneNames.forEach((name, i) => {
+      const lane = document.createElement('div')
+      lane.className = 'swim-lane'
+      const label = document.createElement('div')
+      label.className = 'swim-label'
+      label.innerHTML = `<span class="swim-name">${name}</span><span class="swim-count">${(lanes[i] || []).reduce((n, b) => n + b.n, 0)} 次</span>`
+      lane.appendChild(label)
+      const track = document.createElement('div')
+      track.className = 'swim-track'
+      ;(lanes[i] || []).forEach((b, k) => {
+        const block = document.createElement('button')
+        block.className = 'lane-block cat-' + ((i % 5) + 1) + (b.slow ? ' is-slow' : '') + (b.failed ? ' is-failed' : '')
+        block.style.left = b.left
+        block.style.width = b.width
+        block.innerHTML = `<span class="lane-block-count">${b.n}</span>`
+        track.appendChild(block)
+      })
+      lane.appendChild(track)
+      body.appendChild(lane)
+    })
+    const now = document.createElement('span')
+    now.className = 'swim-now'
+    now.style.left = `${opts.now || 68}%`
+    body.appendChild(now)
+    host.appendChild(body)
+    if (!compact) {
+      const more = document.createElement('p')
+      more.className = 'swim-more faint'
+      more.textContent = '另有 3 个模块未展开'
+      host.appendChild(more)
+    }
+  }
+  buildSwim($('#swimDemo'), { now: 68 })
+  buildSwim($('#swimMini'), { compact: true, now: 58, lanes: ['用户管理', '角色授权'] })
+
+  /* ── 权限矩阵 ───────────────────────────────────────────── */
+  function buildMatrix(host) {
+    if (!host) return
+    const roles = [
+      { name: '系统管理员', meta: '12 人', locked: true },
+      { name: '审计员', meta: '4 人' },
+      { name: '产品经理', meta: '9 人' },
+      { name: '内容运营', meta: '6 人' },
+      { name: '只读访客', meta: '18 人', off: true },
+    ]
+    const rows = [
+      { name: '用户管理', type: 'DIR', icons: '▤' },
+      { name: '用户查询', type: 'MENU' },
+      { name: '新建用户', type: 'BTN', state: 'on' },
+      { name: '删除用户', type: 'BTN', state: 'on' },
+      { name: '角色管理', type: 'DIR', icons: '◈' },
+      { name: '分配权限', type: 'BTN', state: 'partial' },
+    ]
+    const head = document.createElement('div')
+    head.className = 'mx-head'
+    head.innerHTML = '<div class="mx-corner"><span class="eyebrow">菜单 × 角色</span></div>'
+    roles.forEach((r, i) => {
+      const cell = document.createElement('div')
+      cell.className = 'mx-role' + (r.locked ? ' is-locked' : '') + (r.off ? ' is-off' : '') + (i === 1 ? ' is-hover' : '')
+      cell.innerHTML = `<span class="mx-role-name">${r.name}</span><span class="mx-role-meta">${r.meta}${r.locked ? ' · 内置' : ''}</span>`
+      head.appendChild(cell)
+    })
+    const scroll = document.createElement('div')
+    scroll.className = 'mx-scroll'
+    const grid = document.createElement('div')
+    grid.className = 'mx-grid'
+    grid.appendChild(head)
+    rows.forEach((row, ri) => {
+      const line = document.createElement('div')
+      line.className = 'mx-row' + (row.type === 'DIR' ? ' is-dir' : '') + (row.type === 'BTN' ? ' is-btn' : '') + (ri === 2 ? ' is-hover' : '')
+      const label = document.createElement('div')
+      label.className = 'mx-label'
+      label.innerHTML = `<span class="mx-ico">${row.icons || (row.type === 'BTN' ? '·' : '⌗')}</span><span class="mx-name">${row.name}</span><span class="mx-type">${row.type}</span>`
+      line.appendChild(label)
+      roles.forEach((r, ci) => {
+        const cell = document.createElement('button')
+        const on = row.type !== 'BTN' ? true : (ri === 2 ? ci <= 1 : ci === 1) || (row.state === 'on' && ci === 0)
+        const partial = row.state === 'partial' && ci === 1
+        cell.className = 'mx-cell' + (on ? ' is-on' : '') + (partial ? ' is-partial' : '') + (r.locked ? ' is-locked' : '') + (ri === 2 ? ' is-col-hover' : '')
+        cell.innerHTML = '<span class="mx-mark">' + (on ? '✓' : '') + '</span>'
+        if (r.locked) cell.disabled = true
+        cell.setAttribute('aria-label', `${row.name} · ${r.name}`)
+        line.appendChild(cell)
+      })
+      grid.appendChild(line)
+    })
+    scroll.appendChild(grid)
+    host.appendChild(scroll)
+  }
+  buildMatrix($('#matrixDemo'))
+
+  /* ── 打字机 / 逐位读数 / 状态弹入 ───────────────────────── */
+  const typeEl = $('#typeOut')
+  if (typeEl) {
+    const text = '正在把 12 条操作日志按模块分泳道：先对齐时间轴，再逐块生长，最后把「现在」线推到 14:22。'
+    let i = 0
+    const timer = setInterval(() => {
+      i++
+      typeEl.textContent = text.slice(0, i)
+      if (i >= text.length) clearInterval(timer)
+    }, 42)
+  }
+  const countEl = $('#countUp')
+  if (countEl) {
+    const target = 12486
+    const start = performance.now()
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / 1100)
+      const eased = 1 - Math.pow(1 - t, 3)
+      countEl.textContent = Math.round(target * eased).toLocaleString('en-US')
+      if (t < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+  $('#popBtn')?.addEventListener('click', () => {
+    const tag = $('#popTag')
+    if (!tag) return
+    tag.animate(
+      [{ transform: 'scale(.6)' }, { transform: 'scale(1)' }],
+      { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' }
+    )
+  })
+
+  /* ── 提示牌堆 ───────────────────────────────────────────── */
+  const toastHost = $('#toastHost')
+  $('#pushToast')?.addEventListener('click', () => {
+    if (!toastHost) return
+    const slot = document.createElement('div')
+    slot.className = 'toast-slot'
+    slot.style.setProperty('--depth', '0')
+    slot.innerHTML = `<div class="toast m-float tone-ok"><span class="toast-dot"></span><span class="toast-msg">已推入一条新提示</span><button class="toast-close" aria-label="关闭">✕</button></div>`
+    // 旧的下移一层
+    $$('.toast-slot', toastHost).forEach((s, i) => s.style.setProperty('--depth', String(i + 1)))
+    toastHost.prepend(slot)
+    slot.querySelector('.toast-close')?.addEventListener('click', () => slot.remove())
+    setTimeout(() => { slot.style.opacity = '0'; setTimeout(() => slot.remove(), 320) }, 4200)
+  })
+})()
+</script>
+</body>
+</html>

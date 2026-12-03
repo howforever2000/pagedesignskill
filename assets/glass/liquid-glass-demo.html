@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>液态玻璃 · 材质对照</title>
+<link rel="stylesheet" href="./liquid-glass.css">
+<style>
+  /* 只为了让"折射"看得见：高频竖条纹 + 一条斜向色带 + 一段文字压在玻璃后面 */
+  :root {
+    --stage: #eef2f4; --frame: #17191d; --canvas: #f6f8f7; --surface-solid: #fbfcfc;
+    --glass-line: rgba(255,255,255,.88); --e3: 0 2px 6px rgba(46,58,62,.07), 0 22px 50px rgba(46,58,62,.08);
+    --shade: 46,58,62; --line-strong: rgba(46,58,62,.11);
+    --r-xs:8px; --r-sm:12px; --r-md:16px; --r-lg:20px; --r-xl:24px;
+    --ease-premium: cubic-bezier(.16,1,.3,1);
+    color-scheme: light;
+    font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--stage); padding: 40px 32px 64px; color: #101418; }
+
+  /* 测试背景：条纹是最诚实的折射尺子 —— 扭了就是扭了 */
+  .scene {
+    position: fixed; inset: 0; z-index: -1;
+    background:
+      repeating-linear-gradient(90deg, #2b6fb5 0 10px, #3f86c9 10px 20px, #69a6d8 20px 28px, #b9d7ee 28px 40px),
+      #cfe0ee;
+  }
+  .scene::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(45% 40% at 78% 18%, #f4c7b4 0 30%, transparent 70%),
+      radial-gradient(38% 34% at 12% 78%, #a9e08a 0 26%, transparent 68%),
+      linear-gradient(115deg, rgba(255,255,255,.34), transparent 46%);
+  }
+  .scene-text {
+    position: fixed; z-index: -1; left: 6%; top: 44%;
+    font-size: 54px; font-weight: 800; letter-spacing: -.04em; color: rgba(12,24,40,.55);
+    line-height: 1.05; max-width: 620px;
+  }
+
+  h1 { margin: 0 0 6px; font-size: 26px; font-weight: 760; letter-spacing: -.03em; }
+  .lede { margin: 0 0 28px; max-width: 720px; font-size: 14px; line-height: 1.7; color: #3b4b52; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; max-width: 1180px; }
+  .cell { display: flex; flex-direction: column; gap: 10px; }
+  .cap { font-size: 12px; font-weight: 650; color: #2b3a41; }
+  .cap b { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+  .cap span { font-weight: 500; color: #55666d; }
+
+  .panel { display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; }
+  .panel h2 { margin: 0; font-size: 16px; font-weight: 720; letter-spacing: -.02em; }
+  .panel p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #3f4f56; }
+
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 34px; max-width: 1180px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; font-size: 13px; font-weight: 620; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; background: #82dd2d; box-shadow: 0 0 0 4px rgba(130,221,45,.22); }
+  .rail { display: flex; gap: 4px; padding: 6px; border-radius: var(--r-lg); margin-top: 18px; }
+  .rail a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: var(--r-sm);
+            font-size: 13px; font-weight: 560; color: #3d4d54; text-decoration: none; }
+  .rail a.on { color: #101418; font-weight: 680; }
+</style>
+</head>
+<body>
+<div class="scene"></div>
+<div class="scene-text">STRIPES<br>BEHIND<br>THE GLASS</div>
+
+<h1>液态玻璃 · 材质对照</h1>
+<p class="lede">
+  背景是 10px 的高频竖条纹 —— 这是检验"真折射"最诚实的尺子：条纹在玻璃边缘被扭折，说明
+  <code>backdrop-filter: url(#lg-refract)</code> 生效；如果条纹笔直穿过，只有模糊和增亮，那就是退回了静态玻璃。
+  文字在前景层，任何滤镜都不会让它变形。<br>
+  <b>底色调档</b>：浅色画布用默认 <code>--lg-tint: rgba(255,255,255,.52)</code>；照片/彩色底用 <code>.m-liquid--media</code>（16%），高饱和底再提到 .24+ 或改用白字。
+</p>
+
+<div class="grid">
+  <!-- 1. 对照组：只有模糊，没有位移 -->
+  <div class="cell">
+    <div class="cap"><b>A 静态磨砂</b> <span>blur(3px) 无位移 —— 条纹笔直</span></div>
+    <div class="m-liquid" style="--lg-edge:0px">
+      <span class="m-liquid__refract" aria-hidden="true"></span>
+      <span class="m-liquid__content">
+        <div class="panel"><h2>只有模糊</h2><p>这是系统的四配方玻璃（m-pill 家族）：靠不透明度 + 模糊 + 白边分层。好用、便宜，但没有光学。</p></div>
+      </span>
+    </div>
+  </div>
+
+  <!-- 2. 基础液态：折射 + 边光 + 内壁 -->
+  <div class="cell">
+    <div class="cap"><b>B 液态（基础）</b> <span>+ 位移折射 + 边缘环 + 定向边光</span></div>
+    <div class="m-liquid m-liquid--media is-refract" style="--lg-tint:rgba(255,255,255,.26)">
+      <span class="m-liquid__refract" aria-hidden="true"></span>
+      <span class="m-liquid__edge" aria-hidden="true"></span>
+      <span class="m-liquid__sheen" aria-hidden="true"></span>
+      <span class="m-liquid__content">
+        <div class="panel"><h2>液态玻璃</h2><p>低模糊保留细节，位移负责"透镜"，边光负责"厚度"。文字在独立的第四层，永远清晰。</p></div>
+      </span>
+    </div>
+  </div>
+
+  <!-- 3. 胶囊 + 色散：小件上的用法 -->
+  <div class="cell">
+    <div class="cap"><b>C 小件 + 色散</b> <span>图标按钮 / 胶囊：--lg-aberration .6</span></div>
+    <div class="rail m-liquid m-liquid--media is-refract is-aberrant" style="--lg-aberration:.65; --lg-radius:var(--r-lg)">
+      <span class="m-liquid__refract" aria-hidden="true"></span>
+      <span class="m-liquid__edge" aria-hidden="true"></span>
+      <span class="m-liquid__sheen" aria-hidden="true"></span>
+      <span class="m-liquid__content">
+        <a class="on" href="#">工作台</a><a href="#">用户</a><a href="#">日志</a>
+      </span>
+    </div>
+    <div class="row" style="margin-top:0">
+      <button class="chip m-liquid m-liquid--media is-refract is-interactive" style="--lg-radius:999px">
+        <span class="m-liquid__refract" aria-hidden="true"></span>
+        <span class="m-liquid__edge" aria-hidden="true"></span>
+        <span class="m-liquid__sheen" aria-hidden="true"></span>
+        <span class="m-liquid__content"><span class="dot"></span>主操作</span>
+      </button>
+    </div>
+    <p class="lede" style="margin:0;font-size:12px;color:#3f4f56">
+      悬停看指针光斑；按住看高光/内壁推进（0.15→0.5 高光，0.08→0.30 阴影）。减少动态效果时不跟随指针。
+    </p>
+  </div>
+</div>
+
+<!-- 滤镜必须内联 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"
+     style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <defs>
+    <filter id="lg-refract" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="7" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="lg-refract-strong" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.005 0.009" numOctaves="2" seed="11" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="15" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+</body>
+</html>
+
+

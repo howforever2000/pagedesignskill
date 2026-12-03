@@ -1,0 +1,251 @@
+/* ============================================================
+   液态玻璃材质（Liquid Glass）—— 珍珠玻璃系统的可选第五配方
+   ------------------------------------------------------------
+   与静态四配方的区别：
+     m-pill / m-float  = 大模糊 + 半透明 + 白边（磨砂玻璃）
+     m-liquid          = 低模糊 + 边缘折射 + 定向高光 + 内壁厚度（透镜玻璃）
+
+   光学顺序（不可颠倒）：saturate → blur → 位移折射 → 边缘增亮
+   参考：JUEMING-006/skill-liquid-glass（blur 2dp → lens 12/24dp, 色散）
+        gerrywrittenhousea76-design/fu-liquiglass-skill（tint/border/highlight 分层）
+
+   依赖：tokens.css（--glass-line / --e3 / --shade / --r-* / --ease-premium）
+        liquid-filters.svg（#lg-refract 系列滤镜，需在文档中内联一次）
+   ============================================================ */
+
+@property --lg-press { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --lg-px { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@property --lg-py { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+
+.m-liquid {
+  /* ── 可调旋钮（全部有默认值，页面只覆盖需要的那一个） ───────── */
+  --lg-radius: var(--r-lg);
+  --lg-tint: rgba(255, 255, 255, .52);        /* 底色：越花的内容上越要加 */
+  --lg-blur: 3px;                              /* 低模糊：保留背景细节（JUEMING 规范 2dp） */
+  --lg-saturate: 1.6;
+  --lg-edge: 12px;                             /* 边缘环带厚度（增亮 + 采样偏移区） */
+  --lg-rim: rgba(255, 255, 255, .92);          /* 上左高光边 */
+  --lg-rim-soft: rgba(255, 255, 255, .34);     /* 下右弱边 */
+  --lg-aberration: 0;                          /* 色散强度 0–1，胶囊/图标按钮建议 .6 */
+  --lg-glow: 0;                                /* 指针光斑，由 useLiquidGlass 写入 */
+  --lg-press: 0;                               /* 按压进度，由 .is-pressed 推进 */
+
+  position: relative;
+  isolation: isolate;                          /* 让 sheen 的 mix-blend-mode 不外溢 */
+  border-radius: var(--lg-radius);
+  background: var(--lg-tint);
+  border: 1px solid var(--glass-line);
+  box-shadow:
+    var(--e3),
+    inset 0 1px 0 rgba(255, 255, 255, calc(.46 + .34 * var(--lg-press))),
+    inset 0 -1px 0 rgba(var(--shade), .06),
+    inset 0 0 0 calc(var(--lg-press) * 2px) rgba(255, 255, 255, .1);
+  transition: box-shadow .24s var(--ease-premium), background .24s ease;
+}
+
+/* ── 第 1 层：折射 + 模糊 + 饱和（唯一做 backdrop-filter 的层） ──
+   backdrop-filter 不会影响前景文字，所以文字永远清晰；
+   低模糊 + 位移才有"透镜"感，纯大模糊只会变成磨砂。 */
+.m-liquid__refract {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+}
+
+/* 真折射：需要 liquid-filters.svg 已在文档中，且浏览器支持 backdrop-filter: url()
+   由 useLiquidGlass 在支持的浏览器上加 .is-refract */
+.m-liquid.is-refract .m-liquid__refract {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) url(#lg-refract);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) url(#lg-refract);
+}
+/* 大尺寸面板用更强的位移（边缘弯折更明显，中心仍不改字） */
+.m-liquid.is-refract.is-large .m-liquid__refract {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) url(#lg-refract-strong);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) url(#lg-refract-strong);
+}
+
+/* ── 第 2 层：边缘透镜环（增亮 + 轻微放大感） ────────────────
+   环带用 mask 的 content-box / border-box 相减得到，随圆角走。
+   注意：内边界是矩形，四角环带略厚——这正是透镜的样子，不是 bug。 */
+.m-liquid__edge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: var(--lg-edge);
+  pointer-events: none;
+  -webkit-backdrop-filter: brightness(1.07) saturate(1.25);
+  backdrop-filter: brightness(1.07) saturate(1.25);
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  mask-composite: exclude;
+}
+
+/* ── 第 3 层：指针光斑（材质，不是可点承诺） ─────────────────── */
+.m-liquid__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: calc(.15 + .55 * var(--lg-glow));
+  background: radial-gradient(150px circle at var(--lg-px) var(--lg-py),
+      rgba(255, 255, 255, .85), rgba(255, 255, 255, .22) 42%, transparent 72%);
+  mix-blend-mode: screen;
+  transition: opacity .28s ease;
+}
+
+/* ── 第 4 层：定向镜面边（上左亮、下右弱，全站统一光向） ──────── */
+.m-liquid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(135deg,
+      var(--lg-rim) 0%,
+      rgba(255, 255, 255, .14) 34%,
+      rgba(255, 255, 255, .06) 62%,
+      var(--lg-rim-soft) 100%);
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  mask-composite: exclude;
+}
+
+/* ── 色散（chromatic aberration）：左右极边缘的冷暖分离 ─────────
+   不做真三通道采样（Web 代价太高），用 2px 双侧内阴影近似；
+   只在胶囊/小控件上开，大面积会显脏。 */
+.m-liquid.is-aberrant::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--lg-aberration);
+  box-shadow:
+    inset 2px 0 0 rgba(255, 120, 120, .5),
+    inset -2px 0 0 rgba(120, 210, 255, .5);
+  mix-blend-mode: screen;
+}
+
+/* ── 内容层 ──────────────────────────────────────────────────── */
+.m-liquid__content {
+  position: relative;
+  z-index: 4;
+  display: inherit;
+  flex-direction: inherit;
+  align-items: inherit;
+  gap: inherit;
+  min-width: 0;
+}
+
+/* ── 变体 ────────────────────────────────────────────────────── */
+
+/* 照片 / 深色画布上：底色降到 16%，靠边光与折射撑住可读性。
+   注意：高饱和底上必须用白字，或把 --lg-tint 提到 .3+ 让深色文字有落脚点。 */
+.m-liquid--media {
+  --lg-tint: rgba(255, 255, 255, .16);
+  --lg-blur: 2px;
+  --lg-saturate: 1.75;
+  --lg-rim: rgba(255, 255, 255, .98);
+  --lg-rim-soft: rgba(255, 255, 255, .46);
+}
+
+/* 深色主题：同一套语义换材质（深底 + 弱白边 + 低光斑） */
+:root[data-theme="dark"] .m-liquid {
+  --lg-tint: rgba(28, 32, 35, .58);
+  --lg-rim: rgba(255, 255, 255, .58);
+  --lg-rim-soft: rgba(255, 255, 255, .16);
+  border-color: rgba(255, 255, 255, .1);
+  box-shadow:
+    var(--e3),
+    inset 0 1px 0 rgba(255, 255, 255, calc(.14 + .2 * var(--lg-press))),
+    inset 0 -1px 0 rgba(0, 0, 0, .3),
+    inset 0 0 0 calc(var(--lg-press) * 2px) rgba(255, 255, 255, .06);
+}
+:root[data-theme="dark"] .m-liquid__sheen {
+  opacity: calc(.06 + .34 * var(--lg-glow));
+  mix-blend-mode: normal;
+  background: radial-gradient(150px circle at var(--lg-px) var(--lg-py),
+      rgba(255, 255, 255, .16), rgba(130, 221, 45, .07) 42%, transparent 72%);
+}
+:root[data-theme="dark"] .m-liquid.is-aberrant::after { opacity: calc(var(--lg-aberration) * .7); }
+
+/* ── 交互：按压时高光/阴影/内壁同时推进（JUEMING 的 0.15→0.5 / 0.08→0.30 曲线） ── */
+.m-liquid.is-interactive {
+  cursor: pointer;
+  transform-origin: 50% 68%;
+  transition: box-shadow .24s var(--ease-premium), background .24s ease, scale .16s ease;
+}
+.m-liquid.is-interactive:hover { --lg-glow: .45; }
+.m-liquid.is-interactive.is-pressed {
+  --lg-press: 1;
+  scale: .985;
+  transition: box-shadow .1s ease, background .1s ease, scale .1s ease;
+}
+
+/* ── 降级矩阵（缺一不可） ────────────────────────────────────── */
+
+/* 1) 不支持 backdrop-filter：退成实色，层级仍成立 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .m-liquid { background: var(--surface-solid); }
+  .m-liquid__refract, .m-liquid__edge, .m-liquid__sheen { display: none; }
+}
+
+/* 2) 用户要求降低透明度：玻璃退成实色面，边光保留 */
+@media (prefers-reduced-transparency: reduce) {
+  .m-liquid { background: var(--surface-solid); }
+  .m-liquid__refract, .m-liquid__edge, .m-liquid__sheen { display: none; }
+  .liquid-filters { display: none; }
+}
+
+/* 3) 减少动态：不跟随指针，光斑固定在上左 */
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .m-liquid.is-interactive:hover { --lg-glow: 0; }
+  .m-liquid.is-interactive.is-pressed { scale: 1; }
+  .m-liquid__sheen { display: none; }
+}
+
+/* 4) 强制色彩模式：纯系统色，去掉所有装饰 */
+@media (forced-colors: active) {
+  .m-liquid {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+  .m-liquid::before, .m-liquid::after,
+  .m-liquid__refract, .m-liquid__edge, .m-liquid__sheen { display: none; }
+}
+
+/* 5) 高对比偏好：加强边线与文字，而不是加发光 */
+@media (prefers-contrast: more) {
+  .m-liquid {
+    --lg-tint: var(--surface-solid);
+    background: var(--surface-solid);
+    border-color: var(--line-strong);
+  }
+  .m-liquid__refract { display: none; }
+}
+
+/* ── 与静态四配方的边界（写错了就会"脏"） ──────────────────────
+   不要做：
+     1. .m-liquid 里再套 .m-pill / .m-float（玻璃叠玻璃，模糊套模糊）
+     2. 把 .m-liquid 用在表格、正文、长列表上（低模糊 + 折射会晃眼）
+     3. 给 .m-liquid 大面积（> 60% 视口）开 backdrop-filter（滚动掉帧）
+     4. 让 .m-liquid 进 CSS transition 里补间 backdrop-filter
+   要这样做：
+     - 只给导航胶囊、浮动工具条、弹窗头、图标按钮、底部浮条这类"小件"
+     - 内容密的区域仍然 .m-surface
+     - 一屏最多 3 个 .m-liquid
+   ────────────────────────────────────────────────────────────── */
+
